@@ -5,7 +5,7 @@ import { price, usdOfLamports, usdShort } from '../solana/price';
 import { isUnregisteredFundedVault } from '../solana/rpc';
 import type { AppState, HistoryEntry, Sheet, Tab } from '../state/types';
 import { esc, fmtSol, parseSol, parseSolAmountStr, relTime } from './format';
-import { latticeSvg, renderQrSvg, waveSvg } from './graphics';
+import { keyMapSvg, renderQrSvg } from './graphics';
 import { I } from './icons';
 
 export function activeFeePayerAddress(state: AppState): Address {
@@ -139,31 +139,32 @@ export function renderHome(state: AppState): string {
   const recent = state.history.slice(0, 3);
   return `
   <section class="hero">
-    <div class="hero-prism" aria-hidden="true"></div>
-    ${latticeSvg()}
+    
+    
     <div class="hero-top">
-      <span class="hero-brand"><span class="hero-facet" aria-hidden="true"></span>QUANTUM VAULT</span>
+      <span class="hero-brand"><span class="hero-facet" aria-hidden="true"></span>Falcon-512 vault</span>
       ${status}
     </div>
     <div class="hero-label">Vault balance · receive SOL here</div>
     <div class="hero-balance"><span class="num" id="balance-num">${fmtSol(g.balanceLamports, 2, 4)}</span><span class="unit">SOL</span></div>
     <div class="hero-usd" id="hero-usd">${heroUsdText(state)}</div>
     <div class="hero-sub">Devnet · <span id="hero-spendable">${fmtSol(g.spendableLamports, 2, 4)}</span> SOL available · <span id="hero-rate" class="hero-rate">${heroRateText()}</span></div>
+    <figure class="hero-key">${keyMapSvg(state.falcon!.publicKey)}<figcaption>Your public key, 512 lattice coefficients mod 12289</figcaption></figure>
     <div class="hero-bottom">
       <button class="vault-badge" id="vault-badge" title="Copy vault PDA address">${I.copy}${shortAddr(state.gate!, 6, 6)}</button>
       <span class="chip-mini">FN-DSA-512</span>
     </div>
     ${cta}
   </section>
-  <div id="register-banners">${registerBanners(state)}</div>
-  ${msg}
-  ${roleCards(state)}
   <div class="actions">
     <button class="action primary" data-open="send"><span class="tile">${I.send}</span><span class="lbl">Send</span></button>
     <button class="action" data-open="receive"><span class="tile">${I.receive}</span><span class="lbl">Receive</span></button>
     <button class="action" data-open="fund"><span class="tile">${I.fund}</span><span class="lbl">Fund</span></button>
     <button class="action" data-tab="security"><span class="tile">${I.shield}</span><span class="lbl">Shield</span></button>
   </div>
+  <div id="register-banners">${registerBanners(state)}</div>
+  ${msg}
+  ${roleCards(state)}
   <section class="card">
     <div class="protect">
       <div class="shield-ring"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.7 3.1 8.4 7.5 9.5 4.4-1.1 7.5-4.8 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg></div>
@@ -172,7 +173,7 @@ export function renderHome(state: AppState): string {
         <div class="protect-sub" id="protect-sub">${g.registered ? 'Every spend needs a fresh Falcon-512 signature, verified on-chain.' : 'Register the vault to lock its funds behind your Falcon-512 key.'}</div>
         <div class="protect-stats">
           <span class="tag mint">Falcon-512 · 666 B sigs</span>
-          <span class="tag">0% elliptic-curve exposure</span>
+          <span class="tag">Fee payer still uses Ed25519</span>
         </div>
       </div>
     </div>
@@ -207,7 +208,7 @@ export function renderSecurity(state: AppState): string {
     <div class="card-head"><span class="card-title">${I.shieldSm} Lattice Public Key</span><span class="tag mint">897 B</span></div>
     <div class="wave-box">
       <div class="wave-head"><span>Public key waveform</span><span class="fp">${esc(state.fingerprint)}</span></div>
-      ${waveSvg(state.falcon!.publicKey)}
+      ${keyMapSvg(state.falcon!.publicKey)}
     </div>
     <div class="kv"><span class="k">Algorithm</span><span class="v">Falcon-512 · NIST FN-DSA</span></div>
     <div class="kv"><span class="k">Signature size</span><span class="v">666 bytes (padded)</span></div>
