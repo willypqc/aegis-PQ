@@ -132,36 +132,28 @@ function flashButtonFeedback(el: HTMLElement | null, label: string, kind: 'ok' |
       host.style.minWidth = Math.ceil(w) + 'px';
     }
   }
-  const state = st;
+  const saved = st;
   el.classList.add('copied');
   el.classList.toggle('copy-failed', kind === 'fail');
   host.classList.add('copied-host');
-  const text = label ? '<span class="copied-text">' + label + '</span>' : '';
-  host.innerHTML = '<span class="copied-label"><span class="copied-check" aria-hidden="true">' + (kind === 'fail' ? '!' : '✓') + '</span>' + text + '</span>';
-  state.timer = window.setTimeout(() => {
-    host.innerHTML = state.html;
-    host.style.width = state.width;
-    host.style.minWidth = state.minWidth;
+  host.innerHTML = '<span class="copied-label">' + label + '</span>';
+  saved.timer = window.setTimeout(() => {
+    host.innerHTML = saved.html;
+    host.style.width = saved.width;
+    host.style.minWidth = saved.minWidth;
     host.classList.remove('copied-host');
     el.classList.remove('copied', 'copy-failed');
     feedbackStates.delete(host);
-  }, 1500);
-}
-
-function copiedLabelFor(el: HTMLElement): string {
-  const host = el.id === 'ident-btn' ? (el.querySelector<HTMLElement>('.ident-addr') ?? el) : el;
-  // Narrow targets (e.g. "Copy" mini buttons) only have room for the checkmark.
-  return host.getBoundingClientRect().width < 84 ? '' : 'Copied';
+  }, 1300);
 }
 
 async function copyWithFeedback(el: HTMLElement, text: string): Promise<void> {
-  const label = copiedLabelFor(el);
   const ok = await copyText(text);
   // The DOM may have re-rendered while awaiting the clipboard; re-resolve by id when possible.
   const target = el.isConnected ? el : el.id ? document.getElementById(el.id) : null;
   if (!target) return;
-  if (ok) flashButtonFeedback(target, label);
-  else flashButtonFeedback(target, label ? 'Failed' : '', 'fail');
+  if (ok) flashButtonFeedback(target, 'Copied');
+  else flashButtonFeedback(target, 'Failed', 'fail');
 }
 
 function setText(id: string, text: string): void {
@@ -474,8 +466,77 @@ function renderOverlays(): void {
   wireOverlayEvents();
 }
 
+const TAB_ORDER: Record<Tab, number> = { wallet: 0, activity: 1, security: 2 };
+let shellGate: Address | null = null;
+
+function activeTabBody(): string {
+  return state.tab === 'wallet'
+    ? renderHome(state)
+    : state.tab === 'activity'
+      ? renderActivity(state)
+      : renderSecurity(state);
+}
+
+function positionNavIndicator(animate: boolean): void {
+  const nav = document.getElementById('nav');
+  const ind = document.getElementById('nav-indicator');
+  if (!nav || !ind) return;
+  const active = nav.querySelector<HTMLElement>(`button[data-tab="${state.tab}"]`);
+  if (!active) return;
+  const x = active.offsetLeft;
+  const w = active.offsetWidth;
+  if (!animate) {
+    ind.classList.add('no-anim');
+    ind.style.width = `${w}px`;
+    ind.style.transform = `translate3d(${x}px, 0, 0)`;
+    ind.style.opacity = '1';
+    void ind.offsetWidth;
+    ind.classList.remove('no-anim');
+  } else {
+    ind.style.width = `${w}px`;
+    ind.style.transform = `translate3d(${x}px, 0, 0)`;
+    ind.style.opacity = '1';
+  }
+}
+
+function syncNavState(animate: boolean): void {
+  const nav = document.getElementById('nav');
+  if (!nav) return;
+  nav.querySelectorAll<HTMLElement>('button[data-tab]').forEach((btn) => {
+    const on = btn.dataset.tab === state.tab;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-current', on ? 'true' : 'false');
+  });
+  positionNavIndicator(animate);
+}
+
+function renderScreen(animateDir = 0): void {
+  const screen = document.getElementById('screen');
+  if (!screen) {
+    render();
+    return;
+  }
+  screen.innerHTML = activeTabBody();
+  wireScreenEvents(screen);
+  syncNavState(animateDir !== 0);
+  if (animateDir !== 0) {
+    screen.classList.remove('tab-enter');
+    screen.style.setProperty('--dir', String(animateDir));
+    void screen.offsetWidth;
+    screen.classList.add('tab-enter');
+    screen.addEventListener(
+      'animationend',
+      () => screen.classList.remove('tab-enter'),
+      { once: true },
+    );
+  } else {
+    screen.classList.remove('tab-enter');
+  }
+}
+
 function render(): void {
   if (!state.falcon || !state.gate) {
+    shellGate = null;
     root.innerHTML =
       renderTopbar(state) +
       renderOnboarding(state) +
@@ -484,12 +545,31 @@ function render(): void {
     wireOnboarding();
     return;
   }
-  const body = state.tab === 'wallet' ? renderHome(state) : state.tab === 'activity' ? renderActivity(state) : renderSecurity(state);
+
+  // Keep topbar and bottom nav mounted once a vault session is active.
+  if (
+    shellGate === state.gate &&
+    document.getElementById('topbar') &&
+    document.getElementById('screen') &&
+    document.getElementById('nav')
+  ) {
+    renderScreen(0);
+    patchLiveState();
+    if (state.sheet !== 'none' || !document.getElementById('backdrop')) {
+      renderOverlays();
+    }
+    return;
+  }
+
+  shellGate = state.gate;
   root.innerHTML = `${renderTopbar(state)}
-    <main class="screen active" id="screen">${body}</main>
+    <main class="screen active" id="screen">${activeTabBody()}</main>
     <div class="footer">Powered by Falcon Gate · @willypqc1 · Solana Devnet Only</div>
     ${renderNav(state)}`;
-  wireEvents();
+  wireShellEvents();
+  const screen = document.getElementById('screen');
+  if (screen) wireScreenEvents(screen);
+  positionNavIndicator(false);
   renderOverlays();
 }
 
@@ -537,19 +617,15 @@ function closeSheet(): void {
 }
 
 function switchTab(t: Tab): void {
+  if (t === state.tab) return;
+  const dir = TAB_ORDER[t] > TAB_ORDER[state.tab] ? 1 : -1;
   state.tab = t;
   state.homeMsg = null;
-  render();
-  window.scrollTo({ top: 0 });
+  if (window.scrollY > 0) window.scrollTo({ top: 0 });
+  renderScreen(dir);
 }
 
-function wireEvents(): void {
-  root.querySelectorAll<HTMLElement>('[data-tab]').forEach((el) =>
-    el.addEventListener('click', () => switchTab(el.dataset.tab as Tab)),
-  );
-  root.querySelectorAll<HTMLElement>('[data-open]').forEach((el) =>
-    el.addEventListener('click', () => openSheet(el.dataset.open as Sheet)),
-  );
+function wireShellEvents(): void {
   document.getElementById('status-pill')?.addEventListener('click', () => {
     void refreshPrice();
     void refreshChain(true);
@@ -558,23 +634,33 @@ function wireEvents(): void {
     const el = document.getElementById('ident-btn');
     if (state.gate && el) void copyWithFeedback(el, state.gate);
   });
-  document.getElementById('vault-badge')?.addEventListener('click', () => {
-    const el = document.getElementById('vault-badge');
-    if (state.gate && el) void copyWithFeedback(el, state.gate);
-  });
   document.getElementById('gas-pill')?.addEventListener('click', () => switchTab('security'));
-  document.getElementById('btn-activate')?.addEventListener('click', () => {
+  document.getElementById('nav')?.querySelectorAll<HTMLElement>('[data-tab]').forEach((el) =>
+    el.addEventListener('click', () => switchTab(el.dataset.tab as Tab)),
+  );
+}
+
+function wireScreenEvents(screen: HTMLElement): void {
+  screen.querySelectorAll<HTMLElement>('[data-tab]').forEach((el) =>
+    el.addEventListener('click', () => switchTab(el.dataset.tab as Tab)),
+  );
+  screen.querySelectorAll<HTMLElement>('[data-open]').forEach((el) =>
+    el.addEventListener('click', () => openSheet(el.dataset.open as Sheet)),
+  );
+  screen.querySelector<HTMLElement>('#vault-badge')?.addEventListener('click', (ev) => {
+    if (state.gate) void copyWithFeedback(ev.currentTarget as HTMLElement, state.gate);
+  });
+  screen.querySelector('#btn-activate')?.addEventListener('click', () => {
     void handleActivate();
   });
-  document.getElementById('btn-fresh-vault')?.addEventListener('click', () => {
+  screen.querySelector('#btn-fresh-vault')?.addEventListener('click', () => {
     void generateFreshVaultKeepingGas();
   });
-
-  document.getElementById('seg-local')?.addEventListener('click', () => {
+  screen.querySelector('#seg-local')?.addEventListener('click', () => {
     state.feePayerMode = 'local';
     void refreshChain();
   });
-  document.getElementById('seg-ext')?.addEventListener('click', async () => {
+  screen.querySelector('#seg-ext')?.addEventListener('click', async () => {
     state.extProvider = detectBrowserWallet();
     if (!state.extProvider) {
       toast('No Phantom or Solflare detected — using local gas key');
@@ -589,12 +675,12 @@ function wireEvents(): void {
       toast(`Connect failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   });
-  root.querySelectorAll<HTMLElement>('[data-copy]').forEach((el) =>
+  screen.querySelectorAll<HTMLElement>('[data-copy]').forEach((el) =>
     el.addEventListener('click', () => {
       void copyWithFeedback(el, el.dataset.copy!);
     }),
   );
-  document.getElementById('btn-export')?.addEventListener('click', () => {
+  screen.querySelector('#btn-export')?.addEventListener('click', (ev) => {
     const data = exportFalconBackup();
     const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
     const a = document.createElement('a');
@@ -602,9 +688,9 @@ function wireEvents(): void {
     a.download = `aegis-pq-falcon-${state.gate!.slice(0, 6)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    flashButtonFeedback(document.getElementById('btn-export'), 'Exported');
+    flashButtonFeedback(ev.currentTarget as HTMLElement, 'Exported');
   });
-  document.getElementById('btn-reset')?.addEventListener('click', () => {
+  screen.querySelector('#btn-reset')?.addEventListener('click', () => {
     if (!confirm('Reset this wallet? Export your backup first if the vault holds Devnet SOL. Your Local Gas Key will be kept.')) return;
     saveFalcon(null);
     clearHistory();
@@ -685,6 +771,8 @@ export async function startApp(): Promise<void> {
   };
   document.addEventListener('visibilitychange', syncOnReturn);
   window.addEventListener('focus', syncOnReturn);
+  window.addEventListener('resize', () => positionNavIndicator(false));
+  void document.fonts?.ready.then(() => positionNavIndicator(false));
   const existing = loadFalcon();
   if (existing) await initFalconSession(existing);
   else render();

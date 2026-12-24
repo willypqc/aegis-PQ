@@ -90,9 +90,9 @@ export function renderTopbar(state: AppState): string {
     ? `${status}
        <button class="pill" id="gas-pill" type="button" title="Devnet fee payer — gas only">Gas <span class="gas-amt">${fmtSol(state.gasBalance, 2, 3)}</span><span class="hide-compact"> SOL</span></button>`
     : status;
-  return `<header class="topbar">
+  return `<header class="topbar" id="topbar">
     <button class="ident" id="ident-btn" ${state.gate ? '' : 'disabled'} aria-label="Copy vault address">
-      <span class="ident-mark"><img src="/icons/logo-mark.png" width="40" height="40" alt="" /></span>
+      <span class="ident-mark" aria-hidden="true">${I.logo}</span>
       <span class="ident-text">
         <span class="ident-name"><span class="brand-word">AEGIS</span><span class="brand-pq">PQ</span></span>
         <span class="ident-addr">${state.gate ? `Vault ${shortAddr(state.gate, 4, 4)} ${I.copy}` : 'Falcon-512 · Solana'}</span>
@@ -267,7 +267,7 @@ export function renderNav(state: AppState): string {
   if (!state.gate) return '';
   const t = (id: Tab, icon: string, label: string) =>
     `<button data-tab="${id}" class="${state.tab === id ? 'on' : ''}" aria-current="${state.tab === id}">${icon}<span>${label}</span></button>`;
-  return `<nav class="nav" aria-label="Main">${t('wallet', I.wallet, 'Wallet')}${t('activity', I.activity, 'Activity')}${t('security', I.shield.replace('22" height="22', '18" height="18'), 'Security')}</nav>`;
+  return `<nav class="nav" id="nav" aria-label="Main"><span class="nav-indicator" id="nav-indicator" aria-hidden="true"></span>${t('wallet', I.wallet, 'Wallet')}${t('activity', I.activity, 'Activity')}${t('security', I.shield.replace('22" height="22', '18" height="18'), 'Security')}</nav>`;
 }
 
 function sheetShell(state: AppState, id: Sheet, title: string, body: string): string {
