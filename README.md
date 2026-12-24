@@ -132,7 +132,7 @@ Aegis PQ builds on work from the Solana Quantum Readiness Challenges. Builder `w
 
 ## Author
 
-Built by **Willy**: [X @willypqc](https://x.com/willypqc) · [YouTube](https://youtube.com/@willypqc) · [Portfolio](https://willypqc.netlify.app/) · willypqc1@gmail.com
+Built by **Willy**: [X @willypqc1](https://x.com/willypqc1) · [YouTube](https://youtube.com/@willypqc) · [Portfolio](https://willypqc.netlify.app/) · willypqc1@gmail.com
 
 ## License
 
