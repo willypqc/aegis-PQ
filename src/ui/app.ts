@@ -84,18 +84,84 @@ function toast(text: string): void {
   toastTimer = window.setTimeout(() => t.classList.remove('show'), 1600);
 }
 
-async function copyText(text: string, label = 'Copied'): Promise<void> {
+async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
+    return true;
   } catch {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    ta.remove();
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
   }
-  toast(label);
+}
+
+/*
+ * Inline button feedback for actions the OS already announces (Android Chrome shows
+ * its own clipboard popup and download banner), so no app toast is stacked on top.
+ */
+interface FeedbackState {
+  html: string;
+  width: string;
+  minWidth: string;
+  timer: number;
+}
+const feedbackStates = new WeakMap<HTMLElement, FeedbackState>();
+
+function flashButtonFeedback(el: HTMLElement | null, label: string, kind: 'ok' | 'fail' = 'ok'): void {
+  if (!el) return;
+  // The brand button keeps its logo; only its address line swaps to the feedback.
+  const host = el.id === 'ident-btn' ? (el.querySelector<HTMLElement>('.ident-addr') ?? el) : el;
+  let st = feedbackStates.get(host);
+  if (st) {
+    // Rapid re-tap: keep the saved original markup, just restart the timer.
+    window.clearTimeout(st.timer);
+  } else {
+    st = { html: host.innerHTML, width: host.style.width, minWidth: host.style.minWidth, timer: 0 };
+    feedbackStates.set(host, st);
+    const w = host.getBoundingClientRect().width;
+    if (w > 0) {
+      host.style.width = Math.ceil(w) + 'px';
+      host.style.minWidth = Math.ceil(w) + 'px';
+    }
+  }
+  const state = st;
+  el.classList.add('copied');
+  el.classList.toggle('copy-failed', kind === 'fail');
+  host.classList.add('copied-host');
+  const text = label ? '<span class="copied-text">' + label + '</span>' : '';
+  host.innerHTML = '<span class="copied-label"><span class="copied-check" aria-hidden="true">' + (kind === 'fail' ? '!' : '✓') + '</span>' + text + '</span>';
+  state.timer = window.setTimeout(() => {
+    host.innerHTML = state.html;
+    host.style.width = state.width;
+    host.style.minWidth = state.minWidth;
+    host.classList.remove('copied-host');
+    el.classList.remove('copied', 'copy-failed');
+    feedbackStates.delete(host);
+  }, 1500);
+}
+
+function copiedLabelFor(el: HTMLElement): string {
+  const host = el.id === 'ident-btn' ? (el.querySelector<HTMLElement>('.ident-addr') ?? el) : el;
+  // Narrow targets (e.g. "Copy" mini buttons) only have room for the checkmark.
+  return host.getBoundingClientRect().width < 84 ? '' : 'Copied';
+}
+
+async function copyWithFeedback(el: HTMLElement, text: string): Promise<void> {
+  const label = copiedLabelFor(el);
+  const ok = await copyText(text);
+  // The DOM may have re-rendered while awaiting the clipboard; re-resolve by id when possible.
+  const target = el.isConnected ? el : el.id ? document.getElementById(el.id) : null;
+  if (!target) return;
+  if (ok) flashButtonFeedback(target, label);
+  else flashButtonFeedback(target, label ? 'Failed' : '', 'fail');
 }
 
 function setText(id: string, text: string): void {
@@ -489,10 +555,12 @@ function wireEvents(): void {
     void refreshChain(true);
   });
   document.getElementById('ident-btn')?.addEventListener('click', () => {
-    if (state.gate) void copyText(state.gate, 'Vault address copied');
+    const el = document.getElementById('ident-btn');
+    if (state.gate && el) void copyWithFeedback(el, state.gate);
   });
   document.getElementById('vault-badge')?.addEventListener('click', () => {
-    if (state.gate) void copyText(state.gate, 'Vault address copied');
+    const el = document.getElementById('vault-badge');
+    if (state.gate && el) void copyWithFeedback(el, state.gate);
   });
   document.getElementById('gas-pill')?.addEventListener('click', () => switchTab('security'));
   document.getElementById('btn-activate')?.addEventListener('click', () => {
@@ -523,7 +591,7 @@ function wireEvents(): void {
   });
   root.querySelectorAll<HTMLElement>('[data-copy]').forEach((el) =>
     el.addEventListener('click', () => {
-      void copyText(el.dataset.copy!, el.dataset.copyLabel || 'Copied');
+      void copyWithFeedback(el, el.dataset.copy!);
     }),
   );
   document.getElementById('btn-export')?.addEventListener('click', () => {
@@ -534,7 +602,7 @@ function wireEvents(): void {
     a.download = `aegis-pq-falcon-${state.gate!.slice(0, 6)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast('Backup exported');
+    flashButtonFeedback(document.getElementById('btn-export'), 'Exported');
   });
   document.getElementById('btn-reset')?.addEventListener('click', () => {
     if (!confirm('Reset this wallet? Export your backup first if the vault holds Devnet SOL. Your Local Gas Key will be kept.')) return;
@@ -559,7 +627,7 @@ function wireOverlayEvents(): void {
   overlays.querySelectorAll<HTMLElement>('[data-close]').forEach((el) => el.addEventListener('click', closeSheet));
   overlays.querySelectorAll<HTMLElement>('[data-copy]').forEach((el) =>
     el.addEventListener('click', () => {
-      void copyText(el.dataset.copy!, el.dataset.copyLabel || 'Copied');
+      void copyWithFeedback(el, el.dataset.copy!);
     }),
   );
 
