@@ -90,7 +90,7 @@ Project layout:
 index.html                 Vite HTML shell, PWA meta, mobile-safe viewport
 public/manifest.webmanifest
 public/sw.js               static-asset service worker
-public/icons/              192, 512, maskable, Apple touch, favicon
+public/icons/              192, 512, maskable, Apple touch, favicon, logo mark
 src/crypto/                Falcon-512 keys, encoding, local Ed25519 gas key
 src/solana/                PDA, instructions, legacy tx, Devnet RPC, pricing
 src/state/                 localStorage persistence (Falcon key and gas key stay separate)
