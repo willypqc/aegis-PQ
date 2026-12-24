@@ -1,0 +1,24 @@
+{
+  "name": "aegis-pq",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Aegis PQ — Falcon-512 post-quantum self-custody wallet for Solana Devnet",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@noble/curves": "^2.5.2",
+    "@noble/hashes": "^1.8.0",
+    "@noble/post-quantum": "0.7.1",
+    "@solana/kit": "^8.6.0",
+    "qrcode-generator": "^1.4.4"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^7.3.1"
+  }
+}
