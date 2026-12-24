@@ -2,12 +2,14 @@ import { fromBase64, looksLikeBase58Key, toBase64 } from '../crypto/encoding';
 import { assertFalconKeypair, type FalconKeypair } from '../crypto/falcon';
 import { generateLocalGasKey, localGasKeyFromSeed, type LocalGasKey } from '../crypto/gas-key';
 import { FALCON_GATE_PROGRAM } from '../solana/constants';
+import type { GateChainState } from '../solana/rpc';
 import type { HistoryEntry } from './types';
 
 const LS_FALCON = 'aegis_pq_falcon_v1';
 const LS_GAS = 'aegis_pq_gas_v1';
 const LS_HISTORY = 'aegis_pq_history_v1';
 const LS_PRICE = 'aegis_pq_solusd_v1';
+const LS_CHAIN_SNAP = 'aegis_pq_chain_snap_v1';
 
 const LEGACY_FALCON = 'obsidian_pqc_falcon_v1';
 const LEGACY_GAS = 'obsidian_pqc_gas_v1';
@@ -181,4 +183,68 @@ export function parseFalconBackup(raw: string): FalconKeypair {
   }
   assertFalconKeypair(publicKey, secretKey);
   return { publicKey, secretKey };
+}
+
+export interface StoredChainSnapshot {
+  gateState: GateChainState;
+  gasBalance: bigint;
+}
+
+export function loadChainSnapshot(gate: string, payer: string): StoredChainSnapshot | null {
+  try {
+    const raw = localStorage.getItem(LS_CHAIN_SNAP);
+    if (!raw) return null;
+    const j = JSON.parse(raw) as {
+      gate?: string;
+      payer?: string;
+      registered?: boolean;
+      exists?: boolean;
+      owner?: string | null;
+      balanceLamports?: string;
+      rentExemptMin?: string;
+      spendableLamports?: string;
+      nonce?: string;
+      dataLen?: number;
+      gasBalance?: string;
+    };
+    if (j.gate !== gate || j.payer !== payer) return null;
+    return {
+      gateState: {
+        registered: Boolean(j.registered),
+        exists: Boolean(j.exists),
+        owner: j.owner ?? null,
+        balanceLamports: BigInt(j.balanceLamports || '0'),
+        rentExemptMin: BigInt(j.rentExemptMin || '8120000'),
+        spendableLamports: BigInt(j.spendableLamports || '0'),
+        nonce: BigInt(j.nonce || '0'),
+        dataLen: Number(j.dataLen) || 0,
+      },
+      gasBalance: BigInt(j.gasBalance || '0'),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveChainSnapshot(gate: string, payer: string, gateState: GateChainState, gasBalance: bigint): void {
+  try {
+    localStorage.setItem(
+      LS_CHAIN_SNAP,
+      JSON.stringify({
+        gate,
+        payer,
+        registered: gateState.registered,
+        exists: gateState.exists,
+        owner: gateState.owner,
+        balanceLamports: gateState.balanceLamports.toString(),
+        rentExemptMin: gateState.rentExemptMin.toString(),
+        spendableLamports: gateState.spendableLamports.toString(),
+        nonce: gateState.nonce.toString(),
+        dataLen: gateState.dataLen,
+        gasBalance: gasBalance.toString(),
+      }),
+    );
+  } catch {
+    /* ignore */
+  }
 }

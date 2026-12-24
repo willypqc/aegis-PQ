@@ -1,7 +1,7 @@
 /* Aegis PQ service worker: cache same-origin static assets only.
    Live Solana RPC and SOL/USD price fetches are cross-origin and are never intercepted. */
 
-const CACHE = 'aegis-pq-static-v2';
+const CACHE = 'aegis-pq-static-v3';
 const PRECACHE = [
   '/',
   '/index.html',

@@ -78,7 +78,8 @@ button.pill{cursor:pointer;transition:border-color .15s,color .15s}
 button.pill:hover{border-color:var(--line2);color:var(--tx)}
 .pill-usd{color:var(--platinum);font-variant-numeric:tabular-nums}
 .pill-usd[hidden]{display:none}
-.status-pill{gap:5px}
+.status-pill{gap:5px;cursor:pointer}
+.status-pill.syncing .dot{background:var(--violet);box-shadow:0 0 0 0 rgba(139,92,246,.65);animation:pulse .9s ease-out infinite}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 0 rgba(52,211,153,.5);animation:pulse 2.4s ease-out infinite;flex-shrink:0}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.5)}70%{box-shadow:0 0 0 6px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
 .icon-btn{width:30px;height:30px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:rgba(15,18,28,.86);border:1px solid var(--line);color:var(--tx2);cursor:pointer;transition:border-color .15s,color .15s;box-shadow:inset 0 1px 0 rgba(226,232,240,.08)}
@@ -87,7 +88,7 @@ button.pill:hover{border-color:var(--line2);color:var(--tx)}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 .screen{display:none;flex-direction:column;gap:14px;min-width:0;width:100%}
-.screen.active{display:flex;animation:fade .22s ease}
+.screen.active{display:flex}
 @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .screen-title{font-family:var(--display);font-size:22px;font-weight:600;letter-spacing:-.02em;padding:2px 2px 0}
 .screen-sub{font-size:12.5px;color:var(--tx2);margin-top:-10px;padding:0 2px}

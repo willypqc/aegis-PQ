@@ -18,10 +18,12 @@ import { buildProviderTxShim, compileLegacyMessage, signLegacyTransaction } from
 import {
   clearHistory,
   exportFalconBackup,
+  loadChainSnapshot,
   loadFalcon,
   loadHistory,
   loadOrCreateGasKey,
   parseFalconBackup,
+  saveChainSnapshot,
   saveFalcon,
   saveHistory,
 } from '../state/storage';
@@ -161,40 +163,56 @@ function patchLiveState(): void {
   updatePriceNodes();
 }
 
-async function refreshChain(btn?: HTMLElement | null): Promise<void> {
-  const refreshBtn = (btn ?? document.getElementById('btn-refresh')) as HTMLElement | null;
+let chainInflight: Promise<void> | null = null;
+let lastChainSyncAt = 0;
+
+async function refreshChain(manual = false): Promise<void> {
+  if (chainInflight) return chainInflight;
+  const pill = document.getElementById('status-pill');
   const before = structureKey();
   const started = Date.now();
-  refreshBtn?.classList.add('spin');
-  try {
-    const jobs: Promise<void>[] = [];
-    if (state.gate) {
+  pill?.classList.add('syncing');
+  chainInflight = (async () => {
+    try {
+      const jobs: Promise<void>[] = [];
+      if (state.gate) {
+        jobs.push(
+          fetchGateState(state.gate).then((s) => {
+            state.gateState = s;
+          }),
+        );
+      }
       jobs.push(
-        fetchGateState(state.gate).then((s) => {
-          state.gateState = s;
+        fetchBalance(activeFeePayerAddress(state)).then((b) => {
+          state.gasBalance = b;
         }),
       );
+      await Promise.all(jobs);
+      state.synced = true;
+      lastChainSyncAt = Date.now();
+      if (state.gate) {
+        saveChainSnapshot(state.gate, activeFeePayerAddress(state), state.gateState, state.gasBalance);
+      }
+    } catch (e) {
+      console.warn('Devnet refresh warning:', e);
+    } finally {
+      if (manual) {
+        const remain = Math.max(0, 320 - (Date.now() - started));
+        if (remain) await new Promise((r) => setTimeout(r, remain));
+      }
+      const screenReady = Boolean(document.getElementById('screen'));
+      if (screenReady && structureKey() === before) {
+        patchLiveState();
+      } else {
+        render();
+      }
+      document.getElementById('status-pill')?.classList.remove('syncing');
+      if (manual) toast('Synced with Devnet');
     }
-    jobs.push(
-      fetchBalance(activeFeePayerAddress(state)).then((b) => {
-        state.gasBalance = b;
-      }),
-    );
-    await Promise.all(jobs);
-    state.synced = true;
-  } catch (e) {
-    console.warn('Devnet refresh warning:', e);
-  } finally {
-    const remain = Math.max(0, 480 - (Date.now() - started));
-    if (remain) await new Promise((r) => setTimeout(r, remain));
-    const screenReady = Boolean(document.getElementById('screen'));
-    if (screenReady && structureKey() === before) {
-      patchLiveState();
-    } else {
-      render();
-    }
-    document.getElementById('btn-refresh')?.classList.remove('spin');
-  }
+  })().finally(() => {
+    chainInflight = null;
+  });
+  return chainInflight;
 }
 
 async function broadcastInstructions(
@@ -354,6 +372,12 @@ async function initFalconSession(kp: FalconKeypair): Promise<void> {
   state.gate = derived.gate;
   state.fingerprint = publicKeyFingerprint(kp.publicKey);
   saveFalcon(kp);
+  const snap = loadChainSnapshot(derived.gate, activeFeePayerAddress(state));
+  if (snap) {
+    state.gateState = snap.gateState;
+    state.gasBalance = snap.gasBalance;
+    state.synced = true;
+  }
   state.tab = 'wallet';
   state.homeMsg = null;
   render();
@@ -460,9 +484,9 @@ function wireEvents(): void {
   root.querySelectorAll<HTMLElement>('[data-open]').forEach((el) =>
     el.addEventListener('click', () => openSheet(el.dataset.open as Sheet)),
   );
-  document.getElementById('btn-refresh')?.addEventListener('click', (e) => {
+  document.getElementById('status-pill')?.addEventListener('click', () => {
     void refreshPrice();
-    void refreshChain(e.currentTarget as HTMLElement);
+    void refreshChain(true);
   });
   document.getElementById('ident-btn')?.addEventListener('click', () => {
     if (state.gate) void copyText(state.gate, 'Vault address copied');
@@ -582,6 +606,17 @@ export async function startApp(): Promise<void> {
   setInterval(() => {
     if (!document.hidden) void refreshPrice();
   }, 60_000);
+  setInterval(() => {
+    if (!document.hidden && state.gate && !state.busy) void refreshChain();
+  }, 15_000);
+  const syncOnReturn = () => {
+    if (document.hidden || !state.gate || state.busy) return;
+    if (Date.now() - lastChainSyncAt < 3_000) return;
+    void refreshPrice();
+    void refreshChain();
+  };
+  document.addEventListener('visibilitychange', syncOnReturn);
+  window.addEventListener('focus', syncOnReturn);
   const existing = loadFalcon();
   if (existing) await initFalconSession(existing);
   else render();
