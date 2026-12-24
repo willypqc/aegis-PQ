@@ -389,7 +389,7 @@ function render(): void {
     root.innerHTML =
       renderTopbar(state) +
       renderOnboarding(state) +
-      `<div class="footer">Powered by Falcon Gate · @willypqc · Solana Devnet Only</div>`;
+      `<div class="footer">Powered by Falcon Gate · @willypqc1 · Solana Devnet Only</div>`;
     overlays.innerHTML = '<div class="toast" id="toast"></div>';
     wireOnboarding();
     return;
@@ -397,7 +397,7 @@ function render(): void {
   const body = state.tab === 'wallet' ? renderHome(state) : state.tab === 'activity' ? renderActivity(state) : renderSecurity(state);
   root.innerHTML = `${renderTopbar(state)}
     <main class="screen active" id="screen">${body}</main>
-    <div class="footer">Powered by Falcon Gate · @willypqc · Solana Devnet Only</div>
+    <div class="footer">Powered by Falcon Gate · @willypqc1 · Solana Devnet Only</div>
     ${renderNav(state)}`;
   wireEvents();
   renderOverlays();
