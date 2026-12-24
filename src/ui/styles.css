@@ -418,3 +418,39 @@ button.pill:hover{border-color:var(--line2);color:var(--tx)}
   .dot,.screen.active,.success-ring{animation:none}
   .hero-cta,.btn-primary,.action .tile,.nav button{transition:none}
 }
+
+/* Lattice instrument theme */
+:root{--bg:#070b12;--bg2:#0a101a;--s1:#0c121d;--s2:#111927;--s3:#182235;
+--line:#1b2638;--line2:#2b3a52;--tx:#eef4fb;--tx2:#a9b7ca;--tx3:#8292a8;
+--mint:#8fe3b0;--teal:#7fd6e8;--violet:#7fd6e8;--violet-deep:#7fd6e8;
+--display:'IBM Plex Sans',system-ui,sans-serif;--sans:'IBM Plex Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace}
+body{background:var(--bg)}
+.hero,.card,.sheet{background:var(--s1);border:1px solid var(--line);box-shadow:none}
+.hero{border-radius:20px}.card{border-radius:14px}
+.hero::before,.shield-ring::before{display:none}
+.hero-balance .num{font-size:clamp(40px,11vw,60px);font-weight:500}
+.hero-sub{white-space:normal}
+.hero-key{margin-top:18px}.hero-key figcaption{margin-top:8px;font-size:11.5px;color:var(--tx3)}
+.keymap{display:block;width:100%;height:auto;fill:var(--teal)}
+.keymap .k0{opacity:.14}.keymap .k1{opacity:.3}.keymap .k2{opacity:.55}.keymap .k3{opacity:.9}
+.hero-cta,.btn-primary{background:var(--teal);color:#06202a;border:0;box-shadow:none}
+.hero-cta-note{color:var(--tx2)}
+.pq-pill.on{background:none;color:var(--mint);border-color:var(--mint)}
+.hero-facet,.pq-facet{background:currentColor}
+.nav,.backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}
+.nav{background:var(--s2);border-color:var(--line2);box-shadow:none}
+.nav button.on{background:var(--s3);box-shadow:none}.nav button.on svg{color:var(--teal)}
+.dot{animation:none}
+.copy-mini,.pct,.link-btn,.icon-btn{min-height:40px;min-width:40px}
+.vault-badge{min-height:40px}
+@media (min-width:980px){
+  .app{max-width:1040px}
+  .screen.active:has(>.hero){columns:2;column-gap:20px}
+  .screen.active:has(>.hero)>*{break-inside:avoid;margin:0 0 16px}
+  .screen.active:has(>.hero)>.hero{break-after:avoid}
+  .screen.active:not(:has(>.hero)){max-width:640px;margin-inline:auto;width:100%}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.hero-key .keymap{max-width:420px}
+.action.primary .tile{background:var(--teal);color:#06202a;border-color:transparent;box-shadow:none}
+@media (min-width:980px){.screen.active:has(>.hero){display:block}}
