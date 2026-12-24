@@ -85,11 +85,10 @@ function registerBanners(state: AppState): string {
 
 export function renderTopbar(state: AppState): string {
   const usd = headerUsdText();
-  const status = `<span class="pill status-pill" title="Solana Devnet"><span class="dot"></span><span class="hide-xs">Devnet</span><span class="pill-usd" id="header-usd"${usd ? '' : ' hidden'}>${usd}</span></span>`;
+  const status = `<button class="pill status-pill" id="status-pill" type="button" title="Auto-syncing Devnet · Tap to sync now" aria-label="Solana Devnet — tap to sync now"><span class="dot"></span><span class="hide-xs">Devnet</span><span class="pill-usd" id="header-usd"${usd ? '' : ' hidden'}>${usd}</span></button>`;
   const right = state.gate
     ? `${status}
-       <button class="pill" id="gas-pill" title="Devnet fee payer — gas only">Gas <span class="gas-amt">${fmtSol(state.gasBalance, 2, 3)}</span><span class="hide-compact"> SOL</span></button>
-       <button class="icon-btn" id="btn-refresh" title="Refresh" aria-label="Refresh">${I.refresh}</button>`
+       <button class="pill" id="gas-pill" type="button" title="Devnet fee payer — gas only">Gas <span class="gas-amt">${fmtSol(state.gasBalance, 2, 3)}</span><span class="hide-compact"> SOL</span></button>`
     : status;
   return `<header class="topbar">
     <button class="ident" id="ident-btn" ${state.gate ? '' : 'disabled'} aria-label="Copy vault address">
