@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Aegis PQ">
+  <rect width="64" height="64" fill="#06070B"/>
+  <defs>
+    <linearGradient id="ag-silver" x1="6" y1="8" x2="30" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F8FAFC"/>
+      <stop offset="0.38" stop-color="#D7DCE6"/>
+      <stop offset="1" stop-color="#8E96A6"/>
+    </linearGradient>
+    <linearGradient id="ag-steel" x1="34" y1="7" x2="59" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7D8696"/>
+      <stop offset="0.5" stop-color="#3C4554"/>
+      <stop offset="1" stop-color="#1A202B"/>
+    </linearGradient>
+    <linearGradient id="ag-prism" x1="19" y1="24" x2="45" y2="43" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8B5CF6"/>
+      <stop offset="0.42" stop-color="#A78BFA"/>
+      <stop offset="0.72" stop-color="#5EEAD4"/>
+      <stop offset="1" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="ag-bar" x1="20" y1="42.4" x2="44" y2="42.4" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#C4B5FD"/>
+      <stop offset="0.45" stop-color="#F8FAFC"/>
+      <stop offset="1" stop-color="#6EE7B7"/>
+    </linearGradient>
+    <linearGradient id="ag-chev" x1="32" y1="44.4" x2="32" y2="51.2" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F4F7FB"/>
+      <stop offset="1" stop-color="#9AA3B4"/>
+    </linearGradient>
+  </defs>
+  <polygon points="32,5.4 5.2,54.4 58.8,54.4" fill="#0C1018"/>
+  <polygon points="32,5.4 5.2,54.4 12.1,54.4 32,16.2" fill="url(#ag-silver)"/>
+  <path d="M32 6.3 L7.1 53.5" fill="none" stroke="#FFFFFF" stroke-opacity=".55" stroke-width=".7"/>
+  <polygon points="32,5.4 58.8,54.4 51.8,54.4 32,16.2" fill="url(#ag-steel)"/>
+  <path d="M32 6.2 L57.2 53.6" fill="none" stroke="#D5DCE6" stroke-opacity=".35" stroke-width=".55"/>
+  <polygon points="32,17.2 17.1,48.4 46.9,48.4" fill="#07090E"/>
+  <polygon points="32,23.2 19.8,42.8 44.2,42.8" fill="#06070B" stroke="url(#ag-prism)" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M20.6 42.7 H43.4" stroke="url(#ag-bar)" stroke-width="1.55" stroke-linecap="round"/>
+  <polygon points="22.8,49.35 32,45.05 41.2,49.35 39.15,50.45 32,47.15 24.85,50.45" fill="url(#ag-chev)"/>
+</svg>
