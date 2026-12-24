@@ -57,11 +57,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .ident{display:flex;align-items:center;gap:10px;background:transparent;border:none;cursor:pointer;padding:0;min-width:0;flex:1 1 auto;text-align:left}
 .ident:disabled{cursor:default}
 .ident-mark{
-  width:36px;height:36px;border-radius:10px;flex-shrink:0;overflow:hidden;
-  border:1px solid var(--line2);
-  background:#0A0B0E;
+  width:26px;height:26px;flex-shrink:0;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:transparent;border:none;border-radius:0;
 }
-.ident-mark img{display:block;width:100%;height:100%;object-fit:cover}
+.ident-mark svg{display:block;width:26px;height:24px}
 .ident-text{display:flex;flex-direction:column;align-items:flex-start;min-width:0;overflow:hidden}
 .ident-name{display:flex;align-items:center;gap:6px;min-width:0;flex-shrink:0}
 .brand-word{font-family:var(--display);font-weight:600;font-size:13px;letter-spacing:.14em;color:var(--tx);white-space:nowrap}
@@ -92,8 +92,13 @@ button.pill:active{background:var(--s2)}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* ---------- Screens ---------- */
-.screen{display:none;flex-direction:column;gap:14px;min-width:0;width:100%}
+.screen{display:none;flex-direction:column;gap:14px;min-width:0;width:100%;will-change:transform,opacity}
 .screen.active{display:flex}
+.screen.tab-enter{animation:tab-enter 340ms cubic-bezier(0.22, 1, 0.36, 1) both}
+@keyframes tab-enter{
+  from{opacity:0;transform:translate3d(calc(var(--dir, 1) * 18px),0,0) scale(0.99);filter:blur(4px)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+}
 .screen-title{font-family:var(--display);font-size:24px;font-weight:600;letter-spacing:-.02em;padding:4px 2px 0}
 .screen-sub{font-size:13px;color:var(--tx2);margin-top:-10px;padding:0 2px}
 
@@ -229,7 +234,7 @@ button.pill:active{background:var(--s2)}
 .seg button.on{background:var(--s1);border-color:var(--line2);color:var(--tx)}
 .addr-box{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 8px 12px;border-radius:12px;background:var(--s2);border:1px solid var(--line);min-width:0;max-width:100%}
 .addr-box .a{font-family:var(--mono);font-size:11.5px;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto}
-.copy-mini{flex-shrink:0;height:30px;min-width:52px;padding:0 10px;border-radius:999px;border:1px solid var(--line2);background:var(--s1);color:var(--tx2);font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:color .15s,border-color .15s}
+.copy-mini{flex-shrink:0;height:30px;min-width:58px;padding:0 10px;border-radius:999px;border:1px solid var(--line2);background:var(--s1);color:var(--tx2);font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:color .15s,border-color .15s,background .15s}
 .copy-mini:hover{color:var(--tx)}
 .btn-row{display:flex;gap:8px;margin-top:12px}
 .btn-soft{flex:1;height:42px;border-radius:999px;border:1px solid var(--line);background:var(--s2);color:var(--tx);font-size:12.5px;font-weight:500;cursor:pointer;transition:border-color .15s,background .15s,color .15s;display:inline-flex;align-items:center;justify-content:center;gap:6px}
@@ -242,11 +247,10 @@ button.pill:active{background:var(--s2)}
 
 /* ---------- Inline copied feedback ---------- */
 .copied-host{display:inline-flex;align-items:center;justify-content:center}
-.copied-label{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;font-weight:500;animation:copied-in .18s ease-out}
-.copied-check{font-family:var(--sans);font-weight:600;line-height:1}
-@keyframes copied-in{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
-.copy-mini.copied,.btn-soft.copied,.vault-badge.copied{color:var(--mint);border-color:var(--mint-line)}
-.btn-primary.copied{background:var(--s2);color:var(--mint);border-color:var(--mint-line);opacity:1}
+.copied-label{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font-weight:500;letter-spacing:.01em;animation:copied-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both}
+@keyframes copied-in{from{opacity:0}to{opacity:1}}
+.copy-mini.copied,.btn-soft.copied,.vault-badge.copied{color:var(--tx);background:var(--s3);border-color:var(--mint-line)}
+.btn-primary.copied{background:var(--s2);color:var(--tx);border-color:var(--mint-line);opacity:1}
 .copy-mini.copy-failed,.btn-soft.copy-failed,.vault-badge.copy-failed{color:var(--danger);border-color:rgba(240,113,126,.35)}
 .btn-primary.copy-failed{background:var(--s2);color:var(--danger);border-color:rgba(240,113,126,.35)}
 
@@ -256,9 +260,14 @@ button.pill:active{background:var(--s2)}
   background:rgba(17,19,23,.88);border:1px solid var(--line);
   -webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);
   box-shadow:0 10px 30px rgba(0,0,0,.35)}
-.nav button{position:relative;display:flex;align-items:center;gap:7px;height:40px;padding:0 16px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--tx3);font-size:13px;font-weight:500;cursor:pointer;transition:background .18s,color .18s,border-color .18s}
+.nav-indicator{position:absolute;top:5px;left:0;height:40px;border-radius:999px;pointer-events:none;z-index:0;
+  background:var(--s3);border:1px solid var(--line2);opacity:0;will-change:transform,width;
+  transition:transform 320ms cubic-bezier(0.22, 1, 0.36, 1),width 320ms cubic-bezier(0.22, 1, 0.36, 1),opacity 160ms ease}
+.nav-indicator.no-anim{transition:none!important}
+.nav button{position:relative;z-index:1;display:flex;align-items:center;gap:7px;height:40px;padding:0 16px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--tx3);font-size:13px;font-weight:500;cursor:pointer;transition:color 180ms cubic-bezier(0.22, 1, 0.36, 1),transform 120ms cubic-bezier(0.22, 1, 0.36, 1)}
 .nav button:hover{color:var(--tx2)}
-.nav button.on{background:var(--s3);border-color:var(--line);color:var(--tx)}
+.nav button:active{transform:scale(0.97)}
+.nav button.on{color:var(--tx)}
 .nav button.on svg{color:var(--tx)}
 
 /* ---------- Sheets ---------- */
