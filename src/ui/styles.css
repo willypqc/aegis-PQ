@@ -454,3 +454,15 @@ body{background:var(--bg)}
 .hero-key .keymap{max-width:420px}
 .action.primary .tile{background:var(--teal);color:#06202a;border-color:transparent;box-shadow:none}
 @media (min-width:980px){.screen.active:has(>.hero){display:block}}
+
+.onb-art{height:200px}
+.cvp{width:100%;max-width:380px;height:auto;overflow:visible;-webkit-mask-image:radial-gradient(closest-side,#000 55%,transparent);mask-image:radial-gradient(closest-side,#000 55%,transparent)}
+.cvp-dots{stroke:var(--tx3);stroke-width:3;stroke-linecap:round}
+.cvp-basis{stroke:var(--teal);stroke-width:1.5;fill:none}
+.cvp-target{fill:var(--tx);animation:cvp-t 9s cubic-bezier(.65,0,.25,1) infinite}
+.cvp-near{fill:none;stroke:var(--teal);stroke-width:1.5;animation:cvp-n 9s cubic-bezier(.65,0,.25,1) .25s infinite both}
+.onb h1 em{background:none;color:inherit}
+.cvp-target{transform:translate(118px,72px)}.cvp-near{transform:translate(112px,64px)}
+@keyframes cvp-t{0%,15%{transform:translate(118px,72px)}25%,40%{transform:translate(208px,88px)}50%,65%{transform:translate(190px,140px)}75%,90%{transform:translate(108px,128px)}100%{transform:translate(118px,72px)}}
+@keyframes cvp-n{0%,15%{transform:translate(112px,64px)}25%,40%{transform:translate(214px,82px)}50%,65%{transform:translate(208px,136px)}75%,90%{transform:translate(106px,118px)}100%{transform:translate(112px,64px)}}
+.feat>div>div{background:none;border:0;box-shadow:none;padding:0;margin:0}.feat .v{white-space:nowrap;font-size:14px}
