@@ -245,12 +245,7 @@ export function renderSecurity(state: AppState): string {
 
 export function renderOnboarding(state: AppState): string {
   return `<div class="onb">
-    <div class="onb-art">
-      <div class="onb-refract" aria-hidden="true"></div>
-      <div class="onb-emblem">
-        <img src="/icons/logo-mark.png" width="128" height="128" alt="Aegis PQ" />
-      </div>
-    </div>
+    <div class="onb-art"><svg class="cvp" viewBox="0 0 320 200" aria-hidden="true"><path class="cvp-dots" d="M12 184h0M18 130h0M32 160h0M46 190h0M10 46h0M24 76h0M38 106h0M52 136h0M66 166h0M30 22h0M44 52h0M58 82h0M72 112h0M86 142h0M100 172h0M64 28h0M78 58h0M92 88h0M106 118h0M120 148h0M134 178h0M98 34h0M112 64h0M126 94h0M140 124h0M154 154h0M168 184h0M118 10h0M132 40h0M146 70h0M160 100h0M174 130h0M188 160h0M202 190h0M152 16h0M166 46h0M180 76h0M194 106h0M208 136h0M222 166h0M186 22h0M200 52h0M214 82h0M228 112h0M242 142h0M256 172h0M220 28h0M234 58h0M248 88h0M262 118h0M276 148h0M290 178h0M254 34h0M268 64h0M282 94h0M296 124h0M310 154h0M274 10h0M288 40h0M302 70h0M308 16h0"/><path class="cvp-basis" d="M160 100l34 6M160 100l14 30"/><circle class="cvp-near" r="9"/><circle class="cvp-target" r="3.5"/></svg></div>
     <h1>Your SOL, secured by<br/><em>post-quantum</em> signatures</h1>
     <p>A self-custody vault on Solana Devnet. Funds can only move with a Falcon-512 (NIST FN-DSA) signature verified on-chain by Falcon Gate.</p>
     <div class="feat">
