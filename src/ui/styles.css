@@ -467,3 +467,14 @@ button.pill:active{background:var(--s2)}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
+
+/* ---------- Desktop: bottom tabs become a sidebar ---------- */
+@media (min-width:1024px){
+  body:has(.nav){padding-left:220px}
+  body:has(.nav) .app{padding-bottom:24px}
+  .nav{left:16px;top:20px;bottom:20px;width:188px;transform:none;flex-direction:column;gap:4px;padding:10px;border-radius:20px;box-shadow:none}
+  .nav button{width:100%;height:44px;border-radius:12px;gap:10px;font-size:14px}
+  .nav button:hover{background:var(--s2)}
+  .nav button.on{background:var(--s3);border-color:var(--line2)}
+  .nav-indicator{display:none}
+}
