@@ -4,7 +4,8 @@ import { signEd25519, type LocalGasKey } from '../crypto/gas-key';
 import { addressToBytes } from './address';
 import type { RawInstruction } from './instructions';
 
-function encodeShortVec(len: number): Uint8Array {
+export function encodeShortVec(len: number): Uint8Array {
+  if (!Number.isInteger(len) || len < 0) throw new Error('Invalid shortvec length');
   const out: number[] = [];
   let rem = len;
   while (true) {
@@ -50,7 +51,7 @@ export function compileLegacyMessage(
     if (!m.isSigner && m.isWritable) return 3;
     return 4;
   };
-  all.sort((a, b) => rank(a) - rank(b) || a.pubkey.localeCompare(b.pubkey));
+  all.sort((a, b) => rank(a) - rank(b) || (a.pubkey < b.pubkey ? -1 : a.pubkey > b.pubkey ? 1 : 0));
 
   const numRequiredSignatures = all.filter((m) => m.isSigner).length;
   const numReadonlySignedAccounts = all.filter((m) => m.isSigner && !m.isWritable).length;
@@ -86,6 +87,10 @@ export function compileLegacyMessage(
   return concatBytes(header, keyBytes, bhBytes, encodeShortVec(compiledIxs.length), ...compiledIxs);
 }
 
+export function serializeUnsignedLegacyTransaction(messageBytes: Uint8Array): Uint8Array {
+  return concatBytes(encodeShortVec(1), new Uint8Array(64), messageBytes);
+}
+
 export function signLegacyTransaction(
   message: Uint8Array,
   gasKey: LocalGasKey,
@@ -95,9 +100,19 @@ export function signLegacyTransaction(
   return { wire, signature: encodeBase58(sig) };
 }
 
-export function buildProviderTxShim(messageBytes: Uint8Array) {
+/**
+ * Minimal compatibility wrapper for injected Solana providers.
+ * Wallet Standard providers should receive serializeUnsignedLegacyTransaction() bytes directly.
+ */
+export function buildProviderTxShim(messageBytes: Uint8Array, feePayer?: Address, recentBlockhash?: string) {
+  const wire = serializeUnsignedLegacyTransaction(messageBytes);
   return {
+    version: 'legacy' as const,
+    feePayer: feePayer ? { toBase58: () => feePayer, toBytes: () => addressToBytes(feePayer) } : undefined,
+    recentBlockhash,
+    signatures: [{ signature: null, publicKey: feePayer ? { toBase58: () => feePayer } : undefined }],
+    compileMessage: () => ({ serialize: () => messageBytes }),
     serializeMessage: () => messageBytes,
-    serialize: () => concatBytes(encodeShortVec(1), new Uint8Array(64), messageBytes),
+    serialize: () => wire,
   };
 }

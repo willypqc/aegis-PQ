@@ -100,22 +100,27 @@ src/main.ts                app bootstrap
 
 ## Security notes and current limitations
 
-- **The Falcon-512 secret key is stored unencrypted in browser `localStorage`.** Export a backup and keep it offline. Encrypted storage is planned.
-- The Local Gas Key is stored separately. Creating or resetting a Falcon-512 vault does not wipe a funded gas key.
+- **Optional passphrase lock:** in **Security → Storage & Network**, you can encrypt all Falcon-512 secret keys and Local Gas Keys at rest in `localStorage` with **PBKDF2-SHA256 (600,000 iterations) + AES-256-GCM**. Plaintext keys are wiped once enabled, and the unlocked session holds only a non-extractable `CryptoKey` in RAM.
+- **Encrypted backups:** backups can be exported encrypted with a passphrase and optionally include the Local Gas Key seed. Imported keypairs undergo a Falcon-512 sign+verify consistency check.
+- **Pre-send safety:** every transfer fails closed if the pre-sign Devnet nonce refresh fails, and runs `simulateTransaction` before broadcasting.
+- **HTTP security headers:** `vercel.json` sets a strict Content Security Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `Permissions-Policy`.
+- **Default demo mode:** encryption is opt-in so new visitors can try the Devnet wallet immediately; if you don't enable a passphrase lock, keys remain plaintext in `localStorage`.
 - The app handles Devnet SOL only. SPL tokens are not supported yet.
-- Devnet programs and accounts can be reset by the network.
-- No independent security audit has been done.
+- The Falcon Gate on-chain program source code is external to this repository, and no independent third-party audit has been completed. See [THREAT_MODEL.md](THREAT_MODEL.md).
 
 ## Roadmap
 
 - [x] Public hosted demo as a modular Vite PWA
+- [x] Passphrase-encrypted key storage and backup (PBKDF2-SHA256 + AES-256-GCM)
+- [x] Pre-send transaction simulation and fail-closed nonce refresh
+- [x] Automated unit tests (Vitest), ESLint (`no-alert`), and GitHub Actions CI
+- [x] Threat model and security review checklist ([THREAT_MODEL.md](THREAT_MODEL.md))
+- [x] Custom HTTPS Devnet RPC configuration with fallback
+- [x] Wallet Standard signing support alongside legacy injected fallback
 - [ ] TypeScript SDK (`@aegis-pq/sdk`) and CLI
-- [ ] Passphrase-encrypted key storage and backup
 - [ ] Hybrid Ed25519 + Falcon-512 vault mode
 - [ ] SPL token vault transfers
-- [ ] Pre-send transaction simulation
-- [ ] Automated unit and Devnet integration tests in CI
-- [ ] Threat model and security review checklist
+- [ ] Publish & independently audit the Falcon Gate on-chain program
 
 ## Background: Solana Quantum Readiness Challenges
 

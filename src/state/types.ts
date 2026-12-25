@@ -15,8 +15,8 @@ export interface HistoryEntry {
 }
 
 export type Tab = 'wallet' | 'activity' | 'security';
-export type Sheet = 'none' | 'send' | 'receive' | 'fund' | 'wallets';
-export type SendStage = 'form' | 'review' | 'signing' | 'sending' | 'confirmed';
+export type Sheet = 'none' | 'send' | 'receive' | 'fund' | 'wallets' | 'export' | 'rename' | 'remove' | 'lock' | 'rpc';
+export type SendStage = 'form' | 'review' | 'signing' | 'simulating' | 'sending' | 'confirmed';
 
 export interface SendResult {
   signature: string;
@@ -54,6 +54,9 @@ export interface AppState {
   homeMsg: HomeMessage | null;
   importOpen: boolean;
   importErr: string;
+  importNeedsPassphrase: boolean;
+  locked: boolean;
+  lockErr: string;
   history: HistoryEntry[];
   synced: boolean;
 }

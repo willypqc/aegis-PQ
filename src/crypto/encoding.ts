@@ -24,8 +24,9 @@ export function toHex(bytes: Uint8Array): string {
 }
 
 export function fromHex(hex: string): Uint8Array {
-  const clean = hex.trim().replace(/^0x/, '');
+  const clean = hex.trim().replace(/^0x/i, '');
   if (clean.length % 2 !== 0) throw new Error('Invalid hex length');
+  if (!/^[0-9a-fA-F]*$/.test(clean)) throw new Error('Invalid hex character');
   const out = new Uint8Array(clean.length / 2);
   for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
   return out;
@@ -60,12 +61,17 @@ export function encodeBase58(bytes: Uint8Array): string {
   }
   let res = '';
   for (let i = 0; i < bytes.length && bytes[i] === 0; i++) res += '1';
-  for (let i = digits.length - 1; i >= 0; i--) res += B58_ALPHABET[digits[i]!]!;
+  if (bytes.length === 0) return '';
+  let last = digits.length - 1;
+  while (last > 0 && digits[last] === 0) last--;
+  if (bytes.every((b) => b === 0)) return res;
+  for (let i = last; i >= 0; i--) res += B58_ALPHABET[digits[i]!]!;
   return res;
 }
 
 export function decodeBase58(str: string): Uint8Array {
-  const bytes = [0];
+  if (str.length === 0) return new Uint8Array(0);
+  const bytes: number[] = [];
   for (let i = 0; i < str.length; i++) {
     const val = B58_ALPHABET.indexOf(str[i]!);
     if (val < 0) throw new Error('Invalid base58 character');
@@ -82,11 +88,10 @@ export function decodeBase58(str: string): Uint8Array {
   }
   let zeros = 0;
   while (zeros < str.length && str[zeros] === '1') zeros++;
+  // Trim any trailing zero bytes from the big-endian representation (they come from leading '1's).
+  while (bytes.length > 0 && bytes[bytes.length - 1] === 0) bytes.pop();
   const out = new Uint8Array(zeros + bytes.length);
   for (let i = 0; i < bytes.length; i++) out[zeros + i] = bytes[bytes.length - 1 - i]!;
-  if (str.length > zeros && out[zeros] === 0 && out.length > 32) {
-    return out.slice(out.length - 32);
-  }
   return out;
 }
 

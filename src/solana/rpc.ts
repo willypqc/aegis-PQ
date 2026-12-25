@@ -1,36 +1,122 @@
 import type { Address } from '@solana/kit';
 import { fromBase64, toBase64 } from '../crypto/encoding';
-import { FALCON_GATE_PROGRAM, GATE_LEN_DEFAULT, RPC_URL } from './constants';
+import { DEFAULT_RPC_URLS, FALCON_GATE_PROGRAM, GATE_LEN_DEFAULT, RPC_STORAGE_KEY, validateRpcUrl } from './constants';
 
 let rpcId = 1;
 
 interface RpcErrorBody {
-  error?: { message?: string };
+  error?: { code?: number; message?: string; data?: unknown };
   result?: unknown;
 }
 
-export async function rpcCall<T = unknown>(method: string, params: unknown[]): Promise<T> {
-  let lastErr: unknown;
-  for (let attempt = 0; attempt < 5; attempt++) {
+/** Deterministic JSON-RPC error returned by the Solana node (should not be retried). */
+export class RpcResponseError extends Error {
+  readonly code?: number;
+  readonly data?: unknown;
+
+  constructor(message: string, code?: number, data?: unknown) {
+    super(message);
+    this.name = 'RpcResponseError';
+    this.code = code;
+    this.data = data;
+  }
+}
+
+export function getCustomRpcUrl(): string | null {
+  try {
+    const raw = localStorage.getItem(RPC_STORAGE_KEY);
+    if (!raw) return null;
+    return validateRpcUrl(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function setCustomRpcUrl(url: string | null): string | null {
+  if (!url || !url.trim()) {
     try {
-      const res = await fetch(RPC_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: rpcId++, method, params }),
-        cache: 'no-store',
-      });
+      localStorage.removeItem(RPC_STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
+    return null;
+  }
+  const clean = validateRpcUrl(url);
+  localStorage.setItem(RPC_STORAGE_KEY, clean);
+  return clean;
+}
+
+export function getRpcEndpoints(): string[] {
+  const custom = getCustomRpcUrl();
+  const list = custom ? [custom, ...DEFAULT_RPC_URLS] : [...DEFAULT_RPC_URLS];
+  return Array.from(new Set(list));
+}
+
+export interface RpcCallOptions {
+  endpoints?: readonly string[];
+  timeoutMs?: number;
+  maxAttempts?: number;
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: ctl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function rpcCall<T = unknown>(
+  method: string,
+  params: unknown[],
+  options: RpcCallOptions = {},
+): Promise<T> {
+  const endpoints = options.endpoints && options.endpoints.length > 0 ? options.endpoints : getRpcEndpoints();
+  const timeoutMs = options.timeoutMs ?? 12_000;
+  const maxAttempts = options.maxAttempts ?? Math.max(3, endpoints.length * 2);
+
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const endpoint = endpoints[attempt % endpoints.length]!;
+    try {
+      const res = await fetchWithTimeout(
+        endpoint,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: rpcId++, method, params }),
+          cache: 'no-store',
+        },
+        timeoutMs,
+      );
       if (res.status === 429 || res.status >= 500) {
-        await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+        lastErr = new Error(`RPC HTTP ${res.status} from ${endpoint}`);
+        if (attempt + 1 < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+        }
         continue;
+      }
+      if (!res.ok) {
+        throw new RpcResponseError(`RPC HTTP ${res.status} from ${endpoint}`, res.status);
       }
       const json = (await res.json()) as RpcErrorBody;
       if (json.error) {
-        throw new Error(json.error.message || JSON.stringify(json.error));
+        throw new RpcResponseError(
+          json.error.message || JSON.stringify(json.error),
+          json.error.code,
+          json.error.data,
+        );
       }
       return json.result as T;
     } catch (e) {
+      // Never retry deterministic JSON-RPC / non-retryable HTTP errors.
+      if (e instanceof RpcResponseError) throw e;
       lastErr = e;
-      await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+      if (attempt + 1 < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+      }
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
@@ -103,6 +189,35 @@ export async function getLatestBlockhash(): Promise<string> {
   return res.value.blockhash;
 }
 
+export interface SimulationResult {
+  ok: boolean;
+  err: unknown;
+  logs: string[];
+  unitsConsumed: number | null;
+}
+
+export async function simulateWireTransaction(wire: Uint8Array, sigVerify = false): Promise<SimulationResult> {
+  const b64 = toBase64(wire);
+  const res = await rpcCall<{
+    value: { err: unknown; logs?: string[] | null; unitsConsumed?: number | null };
+  }>('simulateTransaction', [
+    b64,
+    {
+      encoding: 'base64',
+      sigVerify,
+      replaceRecentBlockhash: !sigVerify,
+      commitment: 'confirmed',
+    },
+  ]);
+  const v = res.value;
+  return {
+    ok: v.err === null || v.err === undefined,
+    err: v.err ?? null,
+    logs: Array.isArray(v.logs) ? v.logs : [],
+    unitsConsumed: typeof v.unitsConsumed === 'number' ? v.unitsConsumed : null,
+  };
+}
+
 export async function sendAndConfirmWire(
   wire: Uint8Array,
 ): Promise<{ signature: string; computeUnits: number | null; slot: number | null }> {
@@ -150,6 +265,18 @@ export function friendlyChainError(message: string): string {
   }
   if (message.includes('0x1772') || lower.includes('alreadyregistered') || lower.includes('already registered')) {
     return 'Falcon Gate requires a 0 SOL vault balance before initial registration. Generate a fresh Falcon-512 vault keypair, keep your funded Local Gas Key, then register the new empty vault.';
+  }
+  if (lower.includes('blockhash not found')) {
+    return 'The Solana blockhash expired before landing. Please try again.';
+  }
+  if (lower.includes('insufficient funds') || lower.includes('insufficient lamports')) {
+    return 'Insufficient SOL balance for this transaction and network fees.';
+  }
+  if (lower.includes('nonce') || lower.includes('replay')) {
+    return 'Vault nonce changed on-chain. Refresh and review the transfer before signing again.';
+  }
+  if (lower.includes('invalid signature') || lower.includes('signature verification failed')) {
+    return 'Falcon-512 signature verification failed on-chain. Confirm your imported keypair matches the registered vault.';
   }
   return message;
 }

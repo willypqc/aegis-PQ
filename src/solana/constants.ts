@@ -1,6 +1,8 @@
 import type { Address } from '@solana/kit';
 
 export const RPC_URL = 'https://api.devnet.solana.com';
+export const DEFAULT_RPC_URLS: readonly string[] = [RPC_URL];
+export const RPC_STORAGE_KEY = 'aegis_pq_rpc_v1';
 export const FALCON_GATE_PROGRAM = 'EuWkFQMKpEEnsKJsDVbK2TCkWPD8i8TX3YvNr9Nt1suH' as Address;
 export const SYSTEM_PROGRAM = '11111111111111111111111111111111' as Address;
 export const COMPUTE_BUDGET_PROGRAM = 'ComputeBudget111111111111111111111111111111' as Address;
@@ -15,3 +17,19 @@ export const GATE_PDA_SEED = 'gate';
 
 export const FAUCET_URL = 'https://faucet.solana.com';
 export const EXPLORER_CLUSTER = 'devnet';
+
+export function validateRpcUrl(raw: string): string {
+  const trimmed = raw.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error('Enter a valid RPC URL (e.g. https://api.devnet.solana.com).');
+  }
+  const isLoopback =
+    parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost' || parsed.hostname === '::1';
+  if (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && isLoopback)) {
+    return parsed.toString().replace(/\/+$/, '');
+  }
+  throw new Error('RPC URL must use https:// (or http://localhost for a local validator).');
+}
