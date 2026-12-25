@@ -367,6 +367,7 @@ async function handleSend(): Promise<void> {
   if (!state.falcon || !state.gate || state.busy) return;
   const v = validateSend();
   if (typeof v === 'string') {
+    state.sendStage = 'form';
     state.sendError = v;
     renderOverlays();
     return;
@@ -461,8 +462,15 @@ async function generateFreshVaultKeepingGas(): Promise<void> {
   }
 }
 
+let shownSheet: Sheet = 'none';
+
 function renderOverlays(): void {
   overlays.innerHTML = renderOverlaysHtml(state, validateSend);
+  // Animate only when a sheet first opens, not on every re-render.
+  if (state.sheet !== shownSheet && state.sheet !== 'none') {
+    document.getElementById(`sheet-${state.sheet}`)?.classList.add('enter');
+  }
+  shownSheet = state.sheet;
   wireOverlayEvents();
 }
 
@@ -602,7 +610,7 @@ function wireOnboarding(): void {
 
 function openSheet(s: Sheet): void {
   state.sheet = s;
-  if (s === 'send' && state.sendStage === 'confirmed') {
+  if (s === 'send' && (state.sendStage === 'confirmed' || state.sendStage === 'review')) {
     state.sendStage = 'form';
     state.sendResult = null;
   }
@@ -746,6 +754,19 @@ function wireOverlayEvents(): void {
       updatePriceNodes();
     }),
   );
+  document.getElementById('btn-review')?.addEventListener('click', () => {
+    const v = validateSend();
+    if (typeof v === 'string') state.sendError = v;
+    else {
+      state.sendError = null;
+      state.sendStage = 'review';
+    }
+    renderOverlays();
+  });
+  document.getElementById('btn-back')?.addEventListener('click', () => {
+    state.sendStage = 'form';
+    renderOverlays();
+  });
   document.getElementById('btn-sign-send')?.addEventListener('click', () => {
     void handleSend();
   });

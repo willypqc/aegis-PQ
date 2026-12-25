@@ -32,45 +32,9 @@ export function sendUsdText(state: AppState): string {
   return usdOfLamports(lamports ?? 0n);
 }
 
-function roleCards(state: AppState): string {
-  const vault = state.gate ?? '';
-  const payer = activeFeePayerAddress(state);
-  const payerName = state.feePayerMode === 'extension' ? state.extProvider?.name || 'Extension wallet' : 'Local Gas Key';
-  return `<section class="card">
-    <div class="card-head"><span class="card-title">Two addresses, two jobs</span></div>
-    <div class="role-grid">
-      <div class="role-card vault">
-        <div class="role-kicker">Vault Address · PDA</div>
-        <div class="role-title">Receive and store SOL here</div>
-        <p class="role-copy">This is the Falcon-512 protected vault. Send Devnet SOL to this address. Only a fresh Falcon-512 signature can move those funds.</p>
-        <div class="role-meta"><span>${shortAddr(vault, 6, 6)}</span><span id="vault-role-bal">${fmtSol(state.gateState.balanceLamports, 2, 4)} SOL</span></div>
-        <div class="addr-box"><span class="a" title="${esc(vault)}">${esc(vault)}</span><button class="copy-mini" data-copy="${esc(vault)}" data-copy-label="Vault address copied">Copy</button></div>
-      </div>
-      <div class="role-card gas">
-        <div class="role-kicker">Devnet Fee Payer · ${esc(payerName)}</div>
-        <div class="role-title">Pays tiny network gas and rent</div>
-        <p class="role-copy">This key only pays Solana fees and vault rent, about 0.003–0.01 SOL. It can never move vault funds.</p>
-        <div class="role-meta"><span>${shortAddr(payer, 6, 6)}</span><span id="gas-role-bal">${fmtSol(state.gasBalance, 2, 4)} SOL</span></div>
-        <div class="addr-box"><span class="a" title="${esc(payer)}">${esc(payer)}</span><button class="copy-mini" data-copy="${esc(payer)}" data-copy-label="Fee payer copied">Copy</button></div>
-      </div>
-    </div>
-  </section>`;
-}
-
 function registerBanners(state: AppState): string {
   if (state.gateState.registered) return '';
-  const payer = activeFeePayerAddress(state);
   const banners: string[] = [];
-  if (state.gasBalance < MIN_FEE_PAYER_LAMPORTS) {
-    banners.push(`<div class="banner" id="banner-gas">
-      <h3>Fee payer needs Devnet SOL</h3>
-      <p>The active fee payer has <span id="banner-gas-bal">${fmtSol(state.gasBalance, 2, 4)}</span> SOL. Registration needs at least 0.01 SOL for rent and network fees. Copy the fee payer address, fund it from the faucet, then register.</p>
-      <div class="btn-row">
-        <button class="btn-soft" data-copy="${esc(payer)}" data-copy-label="Fee payer copied">Copy Fee Payer address</button>
-        <a class="btn-soft" href="${FAUCET_URL}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Open Devnet faucet</a>
-      </div>
-    </div>`);
-  }
   if (isUnregisteredFundedVault(state.gateState)) {
     banners.push(`<div class="banner" id="banner-funded">
       <h3>This vault address already holds SOL</h3>
@@ -123,18 +87,38 @@ function txRow(h: HistoryEntry): string {
   </a>`;
 }
 
+function renderSetup(state: AppState, msg: string): string {
+  const g = state.gateState;
+  const payer = activeFeePayerAddress(state);
+  const hasGas = state.gasBalance >= MIN_FEE_PAYER_LAMPORTS;
+  const blocked = isUnregisteredFundedVault(g);
+  const canRegister = hasGas && !blocked;
+  const step = (n: number, cls: string, title: string, text: string, body = '') =>
+    `<li class="step ${cls}"><span class="step-n">${cls === 'done' ? I.check : n}</span><div class="step-main"><h3>${title}</h3><p>${text}</p>${body}</div></li>`;
+  const gasBody = `<div class="addr-box"><span class="a" title="${esc(payer)}">${esc(payer)}</span></div>
+    <div class="btn-row">
+      <button class="btn-primary" data-copy="${esc(payer)}" data-copy-label="Fee payer copied">Copy address</button>
+      <a class="btn-soft step-link" href="${FAUCET_URL}" target="_blank" rel="noopener">Open faucet</a>
+    </div>`;
+  const regBody = `<button class="hero-cta" id="btn-activate" ${state.busy || !canRegister ? 'disabled' : ''}>${state.busy && state.busy !== 'send' ? esc(state.busy) : 'Register Vault on Devnet'}</button>
+    <div class="hero-cta-note" id="rent-note">Writes your 897-byte Falcon-512 public key on-chain · ~${fmtSol(g.rentExemptMin, 4, 4)} SOL rent paid by the fee payer</div>`;
+  return `
+  <h2 class="screen-title">Set up your vault</h2>
+  <div id="register-banners">${registerBanners(state)}</div>
+  ${msg}
+  <ol class="stepper">
+    ${step(1, hasGas ? 'done' : 'now', 'Add gas money', `Your fee payer holds <span id="banner-gas-bal">${fmtSol(state.gasBalance, 2, 4)}</span> SOL and needs at least 0.01 SOL. It only pays network costs.`, hasGas ? '' : gasBody)}
+    ${step(2, canRegister ? 'now' : 'next', 'Register vault', 'Saves your public key on-chain.', canRegister ? regBody : '')}
+    ${step(3, 'next', 'Receive SOL', 'Send SOL to the vault only after it is registered.')}
+  </ol>`;
+}
+
 export function renderHome(state: AppState): string {
   const g = state.gateState;
-  const status = g.registered
-    ? `<span class="pq-pill on" id="pq-status"><span class="pq-facet" aria-hidden="true"></span>Falcon-512 · Nonce #<span id="pq-nonce">${g.nonce}</span></span>`
-    : `<span class="pq-pill off" id="pq-status">Not registered</span>`;
-  const canRegister = !g.registered && state.gasBalance >= MIN_FEE_PAYER_LAMPORTS && !isUnregisteredFundedVault(g);
-  const cta = !g.registered
-    ? `<button class="hero-cta" id="btn-activate" ${state.busy || !canRegister ? 'disabled' : ''}>${state.busy && state.busy !== 'send' ? esc(state.busy) : 'Register Vault on Devnet'}</button>
-       <div class="hero-cta-note" id="rent-note">Writes your 897-byte Falcon-512 public key on-chain · ~${fmtSol(g.rentExemptMin, 4, 4)} SOL rent paid by the fee payer</div>`
-    : '';
+  const status = `<span class="pq-pill on" id="pq-status"><span class="pq-facet" aria-hidden="true"></span>Falcon-512 · Nonce #<span id="pq-nonce">${g.nonce}</span></span>`;
   const msgClass = state.homeMsg?.kind === 'ok' ? 'info' : state.homeMsg?.kind === 'warn' ? 'warn' : 'err';
   const msg = state.homeMsg ? `<div class="msg ${msgClass}">${esc(state.homeMsg.text)}</div>` : '';
+  if (!g.registered) return renderSetup(state, msg);
   const recent = state.history.slice(0, 3);
   return `
   <section class="hero">
@@ -153,7 +137,6 @@ export function renderHome(state: AppState): string {
       <button class="vault-badge" id="vault-badge" title="Copy vault PDA address">${I.copy}${shortAddr(state.gate!, 6, 6)}</button>
       <span class="chip-mini">FN-DSA-512</span>
     </div>
-    ${cta}
   </section>
   <div class="actions">
     <button class="action primary" data-open="send"><span class="tile">${I.send}</span><span class="lbl">Send</span></button>
@@ -161,22 +144,7 @@ export function renderHome(state: AppState): string {
     <button class="action" data-open="fund"><span class="tile">${I.fund}</span><span class="lbl">Fund</span></button>
     <button class="action" data-tab="security"><span class="tile">${I.shield}</span><span class="lbl">Shield</span></button>
   </div>
-  <div id="register-banners">${registerBanners(state)}</div>
   ${msg}
-  ${roleCards(state)}
-  <section class="card">
-    <div class="protect">
-      <div class="shield-ring"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.7 3.1 8.4 7.5 9.5 4.4-1.1 7.5-4.8 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg></div>
-      <div class="protect-main">
-        <div class="protect-title">Quantum Protection</div>
-        <div class="protect-sub" id="protect-sub">${g.registered ? 'Every spend needs a fresh Falcon-512 signature, verified on-chain.' : 'Register the vault to lock its funds behind your Falcon-512 key.'}</div>
-        <div class="protect-stats">
-          <span class="tag mint">Falcon-512 · 666 B sigs</span>
-          <span class="tag">Fee payer still uses Ed25519</span>
-        </div>
-      </div>
-    </div>
-  </section>
   <section class="card">
     <div class="card-head">
       <span class="card-title">Recent Activity</span>
@@ -314,24 +282,35 @@ export function renderSendSheet(
       <button class="btn-light" data-close style="margin-top:16px">Done</button>
     </div>`);
   }
-  const busy = state.sendStage === 'signing' || state.sendStage === 'sending';
-  const label = state.sendStage === 'signing' ? 'Signing Falcon-512…' : state.sendStage === 'sending' ? 'Sending to Devnet…' : 'Sign &amp; Send';
+  if (state.sendStage === 'review' || state.sendStage === 'signing' || state.sendStage === 'sending') {
+    const busy = state.sendStage !== 'review';
+    const label = state.sendStage === 'signing' ? 'Signing Falcon-512…' : state.sendStage === 'sending' ? 'Sending to Devnet…' : 'Sign &amp; Send';
+    return sheetShell(state, 'send', 'Review before signing', `
+      <div class="review-to"><span>Full recipient address</span><strong class="mono">${esc(state.recipient.trim())}</strong></div>
+      <div class="preview">${sendPreview(state, validateSend)}</div>
+      <p class="hint">Check every character of the address. A confirmed transfer cannot be undone.</p>
+      <div class="sign-map ${busy ? 'signing' : ''}" aria-hidden="true">${keyMapSvg(state.falcon!.publicKey)}</div>
+      <div class="btn-row">
+        <button class="btn-soft" id="btn-back" ${busy ? 'disabled' : ''}>Back</button>
+        <button class="btn-primary" id="btn-sign-send" ${busy ? 'disabled' : ''}>${label}</button>
+      </div>`);
+  }
   const pcts = ['10', '25', '50', 'MAX'];
   return sheetShell(state, 'send', 'Send SOL', `
     <div class="amount-box">
-      <input id="send-amount" class="amount-input" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" value="${esc(state.amount)}" ${busy ? 'disabled' : ''}/>
+      <input id="send-amount" class="amount-input" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" value="${esc(state.amount)}"/>
       <div class="amount-unit">SOL · DEVNET</div>
       <div class="amount-usd" id="send-usd">${sendUsdText(state)}</div>
       <div class="amount-avail" id="send-avail">Available ${fmtSol(state.gateState.spendableLamports, 2, 6)} SOL from the vault</div>
-      <div class="pct-row">${pcts.map((p) => `<button class="pct ${state.pct === p ? 'on' : ''}" data-pct="${p}" ${busy ? 'disabled' : ''}>${p === 'MAX' ? 'MAX' : p + '%'}</button>`).join('')}</div>
+      <div class="pct-row">${pcts.map((p) => `<button class="pct ${state.pct === p ? 'on' : ''}" data-pct="${p}">${p === 'MAX' ? 'MAX' : p + '%'}</button>`).join('')}</div>
     </div>
     <div class="field">
       <div class="field-head"><label for="send-recipient">Recipient address</label></div>
-      <input id="send-recipient" class="input" type="text" placeholder="Solana address" autocomplete="off" spellcheck="false" value="${esc(state.recipient)}" ${busy ? 'disabled' : ''}/>
+      <input id="send-recipient" class="input" type="text" placeholder="Solana address" autocomplete="off" spellcheck="false" value="${esc(state.recipient)}"/>
     </div>
     <div class="preview" id="send-preview">${sendPreview(state, validateSend)}</div>
     ${state.sendError ? `<div class="msg err" style="margin:0 0 12px">${esc(state.sendError)}</div>` : ''}
-    <button class="btn-primary" id="btn-sign-send" ${busy || !state.gateState.registered ? 'disabled' : ''}>${state.gateState.registered ? label : 'Register vault first'}</button>
+    <button class="btn-primary" id="btn-review" ${!state.gateState.registered ? 'disabled' : ''}>${state.gateState.registered ? 'Review' : 'Register vault first'}</button>
   `);
 }
 
