@@ -1,3 +1,4 @@
+import { mountLattice } from './lattice';
 import type { Address } from '@solana/kit';
 import { generateFalconKeypair, publicKeyFingerprint, signFalconIntent, type FalconKeypair } from '../crypto/falcon';
 import { isValidSolanaAddress } from '../solana/address';
@@ -16,8 +17,8 @@ import {
 } from '../solana/rpc';
 import { buildProviderTxShim, compileLegacyMessage, signLegacyTransaction } from '../solana/transaction';
 import {
-  clearHistory,
   exportFalconBackup,
+  falconJson,
   loadChainSnapshot,
   loadFalcon,
   loadHistory,
@@ -28,6 +29,9 @@ import {
   saveHistory,
 } from '../state/storage';
 import { EMPTY_GATE_STATE, type AppState, type Sheet, type Tab } from '../state/types';
+import { activeWallet, addWallet, listWallets, removeActiveWallet, selectWallet, updateActive } from '../state/wallets';
+import { generateLocalGasKey, localGasKeyFromSeed } from '../crypto/gas-key';
+import { fromBase64, toBase64 } from '../crypto/encoding';
 import { fmtSol, parseSol, solInputStr } from './format';
 import {
   activeFeePayerAddress,
@@ -582,6 +586,8 @@ function render(): void {
 }
 
 function wireOnboarding(): void {
+  const lattice = root.querySelector<HTMLCanvasElement>('canvas.lattice');
+  if (lattice) mountLattice(lattice);
   document.getElementById('btn-create')?.addEventListener('click', async (ev) => {
     const b = ev.currentTarget as HTMLButtonElement;
     b.disabled = true;
@@ -640,7 +646,10 @@ function wireShellEvents(): void {
   });
   document.getElementById('ident-btn')?.addEventListener('click', () => {
     const el = document.getElementById('ident-btn');
-    if (state.gate && el) void copyWithFeedback(el, state.gate);
+    if (state.gate && el && !state.busy) {
+      openSheet('wallets');
+      void loadWalletBalances();
+    }
   });
   document.getElementById('gas-pill')?.addEventListener('click', () => switchTab('security'));
   document.getElementById('nav')?.querySelectorAll<HTMLElement>('[data-tab]').forEach((el) =>
@@ -671,7 +680,7 @@ function wireScreenEvents(screen: HTMLElement): void {
   screen.querySelector('#seg-ext')?.addEventListener('click', async () => {
     state.extProvider = detectBrowserWallet();
     if (!state.extProvider) {
-      toast('No Phantom or Solflare detected — using local gas key');
+      toast('No browser wallet found');
       return;
     }
     try {
@@ -680,7 +689,8 @@ function wireScreenEvents(screen: HTMLElement): void {
       state.feePayerMode = 'extension';
       await refreshChain();
     } catch (e: unknown) {
-      toast(`Connect failed: ${e instanceof Error ? e.message : String(e)}`);
+      console.warn(e);
+      toast('Connection failed');
     }
   });
   screen.querySelectorAll<HTMLElement>('[data-copy]').forEach((el) =>
@@ -696,18 +706,22 @@ function wireScreenEvents(screen: HTMLElement): void {
     a.download = `aegis-pq-falcon-${state.gate!.slice(0, 6)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    updateActive({ backedUp: true });
     flashButtonFeedback(ev.currentTarget as HTMLElement, 'Exported');
+    setTimeout(() => renderScreen(0), 1400);
   });
-  screen.querySelector('#btn-reset')?.addEventListener('click', () => {
-    if (!confirm('Reset this wallet? Export your backup first if the vault holds Devnet SOL. Your Local Gas Key will be kept.')) return;
-    saveFalcon(null);
-    clearHistory();
-    state.falcon = null;
-    state.gate = null;
-    state.history = [];
-    state.sheet = 'none';
-    state.gateState = { ...EMPTY_GATE_STATE };
-    render();
+  screen.querySelector('#btn-rename')?.addEventListener('click', () => {
+    const name = prompt('Wallet name', activeWallet()?.name)?.trim().slice(0, 24);
+    if (!name) return;
+    updateActive({ name });
+    location.reload();
+  });
+  screen.querySelector('#btn-remove')?.addEventListener('click', () => {
+    if (state.busy || !activeWallet()?.backedUp) return;
+    const gas = state.synced ? `${fmtSol(state.gasBalance, 2, 4)} SOL` : 'an unknown amount of SOL';
+    if (!confirm(`Remove "${activeWallet()?.name}"? Its gas key holds ${gas} and is not in the backup, so that SOL will be lost. Check that your backup file is saved.`)) return;
+    removeActiveWallet();
+    location.reload();
   });
 }
 
@@ -716,7 +730,59 @@ function updateSendPreview(): void {
   if (p) p.innerHTML = sendPreview(state, validateSend);
 }
 
+function createOrImport(kp: FalconKeypair, imported: boolean): void {
+  const falcon = falconJson(kp);
+  const existing = listWallets().find((w) => JSON.parse(w.falcon).publicKey === JSON.parse(falcon).publicKey);
+  if (existing) selectWallet(existing.id);
+  else {
+    const n = listWallets().length + 1;
+    const name = prompt('Wallet name', `Vault ${n}`)?.trim().slice(0, 24);
+    if (!name) return;
+    addWallet({ name, falcon, gas: toBase64(generateLocalGasKey().seed), backedUp: imported });
+  }
+  location.reload(); // a clean start, so no data from the previous wallet lingers
+}
+
+async function loadWalletBalances(): Promise<void> {
+  for (const w of listWallets()) {
+    try {
+      const kp = parseFalconBackup(w.falcon);
+      const { gate } = await deriveGatePda(kp.publicKey);
+      const gasKey = localGasKeyFromSeed(fromBase64(w.gas));
+      const [g, gas] = await Promise.all([fetchGateState(gate), fetchBalance(gasKey.address)]);
+      setText(`bal-${w.id}`, `${fmtSol(g.balanceLamports, 2, 4)} SOL`);
+      setText(`gas-${w.id}`, `Gas ${fmtSol(gas, 2, 4)} SOL${g.registered ? '' : ' · Not registered'}`);
+    } catch {
+      setText(`bal-${w.id}`, 'Balance unavailable');
+    }
+  }
+}
+
 function wireOverlayEvents(): void {
+  overlays.querySelectorAll<HTMLElement>('[data-wallet]').forEach((el) =>
+    el.addEventListener('click', () => {
+      if (state.busy) return;
+      selectWallet(el.dataset.wallet!);
+      location.reload();
+    }),
+  );
+  document.getElementById('btn-new-wallet')?.addEventListener('click', () => {
+    if (!state.busy) createOrImport(generateFalconKeypair(), false);
+  });
+  document.getElementById('btn-show-import')?.addEventListener('click', () => {
+    const box = document.getElementById('wallet-import')!;
+    box.hidden = !box.hidden;
+  });
+  document.getElementById('btn-wallet-import')?.addEventListener('click', () => {
+    if (state.busy) return;
+    try {
+      createOrImport(parseFalconBackup((document.getElementById('wallet-json') as HTMLTextAreaElement).value), true);
+    } catch (e: unknown) {
+      const err = document.getElementById('wallet-err')!;
+      err.hidden = false;
+      err.textContent = e instanceof Error ? e.message : 'Invalid backup JSON.';
+    }
+  });
   document.getElementById('backdrop')?.addEventListener('click', closeSheet);
   overlays.querySelectorAll<HTMLElement>('[data-close]').forEach((el) => el.addEventListener('click', closeSheet));
   overlays.querySelectorAll<HTMLElement>('[data-copy]').forEach((el) =>

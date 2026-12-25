@@ -4,6 +4,7 @@ import { explorerAddr, explorerTx, isValidSolanaAddress, shortAddr } from '../so
 import { price, usdOfLamports, usdShort } from '../solana/price';
 import { isUnregisteredFundedVault } from '../solana/rpc';
 import type { AppState, HistoryEntry, Sheet, Tab } from '../state/types';
+import { activeWallet, listWallets } from '../state/wallets';
 import { esc, fmtSol, parseSol, parseSolAmountStr, relTime } from './format';
 import { keyMapSvg, renderQrSvg } from './graphics';
 import { I } from './icons';
@@ -55,11 +56,11 @@ export function renderTopbar(state: AppState): string {
        <button class="pill" id="gas-pill" type="button" title="Devnet fee payer — gas only">Gas <span class="gas-amt">${fmtSol(state.gasBalance, 2, 3)}</span><span class="hide-compact"> SOL</span></button>`
     : status;
   return `<header class="topbar" id="topbar">
-    <button class="ident" id="ident-btn" ${state.gate ? '' : 'disabled'} aria-label="Copy vault address">
+    <button class="ident" id="ident-btn" ${state.gate ? '' : 'disabled'} aria-label="Switch wallet">
       <span class="ident-mark" aria-hidden="true">${I.logo}</span>
       <span class="ident-text">
         <span class="ident-name"><span class="brand-word">AEGIS</span><span class="brand-pq">PQ</span></span>
-        <span class="ident-addr">${state.gate ? `Vault ${shortAddr(state.gate, 4, 4)} ${I.copy}` : 'Falcon-512 · Solana'}</span>
+        <span class="ident-addr">${state.gate ? `${esc(activeWallet()?.name ?? 'Vault')} · ${shortAddr(state.gate, 4, 4)} <span class="chev"></span>` : 'Falcon-512 · Solana'}</span>
       </span>
     </button>
     <div class="top-right">${right}</div>
@@ -94,7 +95,7 @@ function renderSetup(state: AppState, msg: string): string {
   const blocked = isUnregisteredFundedVault(g);
   const canRegister = hasGas && !blocked;
   const step = (n: number, cls: string, title: string, text: string, body = '') =>
-    `<li class="step ${cls}"><span class="step-n">${cls === 'done' ? I.check : n}</span><div class="step-main"><h3>${title}</h3><p>${text}</p>${body}</div></li>`;
+    `<li class="step ${cls}"><span class="step-n">${n}</span><div class="step-main"><h3>${title}</h3><p>${text}</p>${body}</div></li>`;
   const gasBody = `<div class="addr-box"><span class="a" title="${esc(payer)}">${esc(payer)}</span></div>
     <div class="btn-row">
       <button class="btn-primary" data-copy="${esc(payer)}" data-copy-label="Fee payer copied">Copy address</button>
@@ -129,7 +130,7 @@ export function renderHome(state: AppState): string {
       ${status}
     </div>
     <div class="hero-label">Vault balance · receive SOL here</div>
-    <div class="hero-balance"><span class="num" id="balance-num">${fmtSol(g.balanceLamports, 2, 4)}</span><span class="unit">SOL</span></div>
+    <div class="hero-balance"><span class="num" id="balance-num">${state.synced ? fmtSol(g.balanceLamports, 2, 4) : '—'}</span><span class="unit">SOL</span></div>
     <div class="hero-usd" id="hero-usd">${heroUsdText(state)}</div>
     <div class="hero-sub">Devnet · <span id="hero-spendable">${fmtSol(g.spendableLamports, 2, 4)}</span> SOL available · <span id="hero-rate" class="hero-rate">${heroRateText()}</span></div>
     <figure class="hero-key">${keyMapSvg(state.falcon!.publicKey)}<figcaption>Your public key, 512 lattice coefficients mod 12289</figcaption></figure>
@@ -205,14 +206,16 @@ export function renderSecurity(state: AppState): string {
     <p class="hint" style="margin-top:0">Your Falcon-512 secret key (1,281 B) is stored only in this browser. Export a backup and keep it offline. Creating a new vault never wipes the Local Gas Key.</p>
     <div class="btn-row">
       <button class="btn-soft" id="btn-export">Export Backup</button>
-      <button class="btn-soft danger" id="btn-reset">Reset Wallet</button>
+      <button class="btn-soft" id="btn-rename">Rename</button>
     </div>
+    <p class="hint">${activeWallet()?.backedUp ? 'Removing deletes this wallet and its gas key from this browser.' : 'Export a backup before you can remove this wallet.'}</p>
+    <button class="btn-soft danger" id="btn-remove" style="width:100%" ${activeWallet()?.backedUp ? '' : 'disabled'}>Remove wallet</button>
   </section>`;
 }
 
 export function renderOnboarding(state: AppState): string {
   return `<div class="onb">
-    <div class="onb-art"><svg class="cvp" viewBox="0 0 320 200" aria-hidden="true"><path class="cvp-dots" d="M12 184h0M18 130h0M32 160h0M46 190h0M10 46h0M24 76h0M38 106h0M52 136h0M66 166h0M30 22h0M44 52h0M58 82h0M72 112h0M86 142h0M100 172h0M64 28h0M78 58h0M92 88h0M106 118h0M120 148h0M134 178h0M98 34h0M112 64h0M126 94h0M140 124h0M154 154h0M168 184h0M118 10h0M132 40h0M146 70h0M160 100h0M174 130h0M188 160h0M202 190h0M152 16h0M166 46h0M180 76h0M194 106h0M208 136h0M222 166h0M186 22h0M200 52h0M214 82h0M228 112h0M242 142h0M256 172h0M220 28h0M234 58h0M248 88h0M262 118h0M276 148h0M290 178h0M254 34h0M268 64h0M282 94h0M296 124h0M310 154h0M274 10h0M288 40h0M302 70h0M308 16h0"/><path class="cvp-basis" d="M160 100l34 6M160 100l14 30"/><circle class="cvp-near" r="9"/><circle class="cvp-target" r="3.5"/></svg></div>
+    <div class="onb-art"><canvas class="lattice" aria-hidden="true"></canvas></div>
     <h1>Your SOL, secured by<br/><em>post-quantum</em> signatures</h1>
     <p>A self-custody vault on Solana Devnet. Funds can only move with a Falcon-512 (NIST FN-DSA) signature verified on-chain by Falcon Gate.</p>
     <div class="feat">
@@ -270,7 +273,7 @@ export function renderSendSheet(
   if (state.sendStage === 'confirmed' && state.sendResult) {
     const r = state.sendResult;
     return sheetShell(state, 'send', 'Sent', `<div class="success">
-      <div class="success-ring">${I.check}</div>
+      <div class="success-ring">${I.shield}</div>
       <h3>Confirmed on Devnet</h3>
       <div class="amt">${esc(r.amount)} SOL</div>
       <div class="sub">to <span class="mono">${shortAddr(r.recipient, 6, 6)}</span> · Falcon-512 verified</div>
@@ -347,6 +350,28 @@ export function renderFundSheet(state: AppState): string {
   `);
 }
 
+function renderWalletSheet(state: AppState): string {
+  const current = activeWallet()?.id;
+  const rows = listWallets()
+    .map((w) => `<button class="wallet-row ${w.id === current ? 'on' : ''}" data-wallet="${w.id}">
+      <span class="wallet-head"><strong>${esc(w.name)}</strong>${w.id === current ? '<span class="wallet-active">Active</span>' : ''}</span>
+      <span class="wallet-bal" id="bal-${w.id}">Loading…</span>
+      <span class="hint" id="gas-${w.id}"></span>
+    </button>`)
+    .join('');
+  return sheetShell(state, 'wallets', 'Your wallets', `
+    <div class="wallet-list">${rows}</div>
+    <div class="btn-row">
+      <button class="btn-soft" id="btn-show-import">Import backup</button>
+      <button class="btn-primary" id="btn-new-wallet">New wallet</button>
+    </div>
+    <div id="wallet-import" hidden>
+      <div class="field"><label for="wallet-json">Falcon-512 backup JSON</label><textarea id="wallet-json" class="textarea"></textarea></div>
+      <div class="msg err" id="wallet-err" hidden></div>
+      <button class="btn-soft" id="btn-wallet-import" style="width:100%">Import</button>
+    </div>`);
+}
+
 export function renderOverlaysHtml(
   state: AppState,
   validateSend: () => { recipient: string; lamports: bigint } | string,
@@ -357,5 +382,6 @@ export function renderOverlaysHtml(
     ${renderSendSheet(state, validateSend)}
     ${renderReceiveSheet(state)}
     ${renderFundSheet(state)}
+    ${renderWalletSheet(state)}
     <div class="toast" id="toast"></div>`;
 }
