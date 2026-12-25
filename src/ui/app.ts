@@ -719,7 +719,12 @@ function wireScreenEvents(screen: HTMLElement): void {
   screen.querySelector('#btn-remove')?.addEventListener('click', () => {
     if (state.busy || !activeWallet()?.backedUp) return;
     const gas = state.synced ? `${fmtSol(state.gasBalance, 2, 4)} SOL` : 'an unknown amount of SOL';
-    if (!confirm(`Remove "${activeWallet()?.name}"? Its gas key holds ${gas} and is not in the backup, so that SOL will be lost. Check that your backup file is saved.`)) return;
+    const current = activeWallet();
+    const shared = listWallets().some((w) => w.id !== current?.id && w.gas === current?.gas);
+    const gasNote = shared
+      ? `Its fee payer (${gas}) is also used by another wallet, so that SOL stays available.`
+      : `Its gas key holds ${gas} and is not in the backup, so that SOL will be lost.`;
+    if (!confirm(`Remove "${current?.name}"? ${gasNote} Check that your backup file is saved.`)) return;
     removeActiveWallet();
     location.reload();
   });
@@ -730,7 +735,8 @@ function updateSendPreview(): void {
   if (p) p.innerHTML = sendPreview(state, validateSend);
 }
 
-function createOrImport(kp: FalconKeypair, imported: boolean): void {
+/** `sharedGas` reuses an existing fee payer; without it the wallet gets its own. */
+function createOrImport(kp: FalconKeypair, imported: boolean, sharedGas?: string): void {
   const falcon = falconJson(kp);
   const existing = listWallets().find((w) => JSON.parse(w.falcon).publicKey === JSON.parse(falcon).publicKey);
   if (existing) selectWallet(existing.id);
@@ -738,7 +744,7 @@ function createOrImport(kp: FalconKeypair, imported: boolean): void {
     const n = listWallets().length + 1;
     const name = prompt('Wallet name', `Vault ${n}`)?.trim().slice(0, 24);
     if (!name) return;
-    addWallet({ name, falcon, gas: toBase64(generateLocalGasKey().seed), backedUp: imported });
+    addWallet({ name, falcon, gas: sharedGas ?? toBase64(generateLocalGasKey().seed), backedUp: imported });
   }
   location.reload(); // a clean start, so no data from the previous wallet lingers
 }
@@ -766,12 +772,24 @@ function wireOverlayEvents(): void {
       location.reload();
     }),
   );
-  document.getElementById('btn-new-wallet')?.addEventListener('click', () => {
+  document.getElementById('btn-new-wallet')?.addEventListener('click', (ev) => {
+    const box = document.getElementById('new-wallet')!;
+    box.hidden = !box.hidden;
+    (ev.currentTarget as HTMLElement).setAttribute('aria-expanded', String(!box.hidden));
+    document.getElementById('wallet-import')!.hidden = true;
+  });
+  document.getElementById('btn-new-shared')?.addEventListener('click', () => {
+    const main = listWallets()[0];
+    if (!state.busy && main) createOrImport(generateFalconKeypair(), false, main.gas);
+  });
+  document.getElementById('btn-new-separate')?.addEventListener('click', () => {
     if (!state.busy) createOrImport(generateFalconKeypair(), false);
   });
   document.getElementById('btn-show-import')?.addEventListener('click', () => {
     const box = document.getElementById('wallet-import')!;
     box.hidden = !box.hidden;
+    document.getElementById('new-wallet')!.hidden = true;
+    document.getElementById('btn-new-wallet')?.setAttribute('aria-expanded', 'false');
   });
   document.getElementById('btn-wallet-import')?.addEventListener('click', () => {
     if (state.busy) return;

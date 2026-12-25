@@ -352,10 +352,18 @@ export function renderFundSheet(state: AppState): string {
 
 function renderWalletSheet(state: AppState): string {
   const current = activeWallet()?.id;
-  const rows = listWallets()
+  const wallets = listWallets();
+  const main = wallets[0];
+  const feeLabel = (w: (typeof wallets)[number]) => {
+    if (w.id === main?.id) return 'Main wallet';
+    if (w.gas === main?.gas) return `Fee paid by ${esc(main?.name ?? "main wallet")}`;
+    return wallets.some((x) => x.id !== w.id && x.gas === w.gas) ? 'Shared fee payer' : 'Own fee payer';
+  };
+  const rows = wallets
     .map((w) => `<button class="wallet-row ${w.id === current ? 'on' : ''}" data-wallet="${w.id}">
       <span class="wallet-head"><strong>${esc(w.name)}</strong>${w.id === current ? '<span class="wallet-active">Active</span>' : ''}</span>
       <span class="wallet-bal" id="bal-${w.id}">Loading…</span>
+      <span class="wallet-fee">${feeLabel(w)}</span>
       <span class="hint" id="gas-${w.id}"></span>
     </button>`)
     .join('');
@@ -363,7 +371,13 @@ function renderWalletSheet(state: AppState): string {
     <div class="wallet-list">${rows}</div>
     <div class="btn-row">
       <button class="btn-soft" id="btn-show-import">Import backup</button>
-      <button class="btn-primary" id="btn-new-wallet">New wallet</button>
+      <button class="btn-primary" id="btn-new-wallet" aria-expanded="false" aria-controls="new-wallet">New wallet</button>
+    </div>
+    <div id="new-wallet" hidden>
+      <div class="choice-list">
+        <button class="choice" id="btn-new-shared"><strong>Use main wallet fee</strong><span>New vault address. ${esc(main?.name ?? 'Your main wallet')} pays fees and rent, so there is nothing new to fund.</span></button>
+        <button class="choice" id="btn-new-separate"><strong>Separate fee payer</strong><span>New vault address and new fee payer. Fund it before registering. Not linked to your other wallets by fee payer.</span></button>
+      </div>
     </div>
     <div id="wallet-import" hidden>
       <div class="field"><label for="wallet-json">Falcon-512 backup JSON</label><textarea id="wallet-json" class="textarea"></textarea></div>
