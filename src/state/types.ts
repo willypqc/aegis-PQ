@@ -15,7 +15,7 @@ export interface HistoryEntry {
 }
 
 export type Tab = 'wallet' | 'activity' | 'security';
-export type Sheet = 'none' | 'send' | 'receive' | 'fund';
+export type Sheet = 'none' | 'send' | 'receive' | 'fund' | 'wallets';
 export type SendStage = 'form' | 'review' | 'signing' | 'sending' | 'confirmed';
 
 export interface SendResult {

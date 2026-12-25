@@ -4,16 +4,13 @@ import { generateLocalGasKey, localGasKeyFromSeed, type LocalGasKey } from '../c
 import { FALCON_GATE_PROGRAM } from '../solana/constants';
 import type { GateChainState } from '../solana/rpc';
 import type { HistoryEntry } from './types';
+import { activeWallet, addWallet, updateActive } from './wallets';
 
-const LS_FALCON = 'aegis_pq_falcon_v1';
 const LS_GAS = 'aegis_pq_gas_v1';
-const LS_HISTORY = 'aegis_pq_history_v1';
 const LS_PRICE = 'aegis_pq_solusd_v1';
 const LS_CHAIN_SNAP = 'aegis_pq_chain_snap_v1';
 
-const LEGACY_FALCON = 'obsidian_pqc_falcon_v1';
 const LEGACY_GAS = 'obsidian_pqc_gas_v1';
-const LEGACY_HISTORY = 'obsidian_pqc_history_v1';
 const LEGACY_PRICE = 'obsidian_pqc_solusd_v1';
 
 function readFirst(keys: string[]): string | null {
@@ -30,17 +27,17 @@ function readFirst(keys: string[]): string | null {
 
 export function loadOrCreateGasKey(): LocalGasKey {
   try {
-    const raw = readFirst([LS_GAS, LEGACY_GAS]);
+    const raw = activeWallet()?.gas ?? readFirst([LS_GAS, LEGACY_GAS]);
     if (raw) {
       const seed = fromBase64(raw);
       if (seed.length === 32) {
         const key = localGasKeyFromSeed(seed);
-        persistGasKey(key);
         return key;
       }
     }
-  } catch {
-    /* generate a fresh gas key below */
+  } catch (e) {
+    // Never replace the gas key of an existing wallet.
+    if (localStorage.getItem('aegis_pq_wallets_v1')) throw e;
   }
   const fresh = generateLocalGasKey();
   persistGasKey(fresh);
@@ -57,7 +54,7 @@ export function persistGasKey(key: LocalGasKey): void {
 
 export function loadFalcon(): FalconKeypair | null {
   try {
-    const raw = readFirst([LS_FALCON, LEGACY_FALCON]);
+    const raw = activeWallet()?.falcon;
     if (!raw) return null;
     const j = JSON.parse(raw) as { publicKey?: string; secretKey?: string };
     if (!j.publicKey || !j.secretKey) return null;
@@ -70,48 +67,38 @@ export function loadFalcon(): FalconKeypair | null {
   }
 }
 
-export function saveFalcon(kp: FalconKeypair | null): void {
-  if (!kp) {
-    localStorage.removeItem(LS_FALCON);
-    localStorage.removeItem(LEGACY_FALCON);
-    return;
+export function falconJson(kp: FalconKeypair): string {
+  return JSON.stringify({
+    scheme: 'falcon-512-padded',
+    program: FALCON_GATE_PROGRAM,
+    publicKey: toBase64(kp.publicKey),
+    secretKey: toBase64(kp.secretKey),
+  });
+}
+
+/** Saves into the active wallet, or creates the first one. */
+export function saveFalcon(kp: FalconKeypair): void {
+  const falcon = falconJson(kp);
+  const current = activeWallet();
+  if (!current) {
+    const gas = readFirst([LS_GAS]);
+    if (!gas) throw new Error('Browser storage is unavailable.');
+    addWallet({ name: 'Vault 1', falcon, gas, backedUp: false });
+  } else if (JSON.parse(current.falcon).publicKey !== toBase64(kp.publicKey)) {
+    updateActive({ falcon, backedUp: false, history: [] });
   }
-  localStorage.setItem(
-    LS_FALCON,
-    JSON.stringify({
-      scheme: 'falcon-512-padded',
-      program: FALCON_GATE_PROGRAM,
-      publicKey: toBase64(kp.publicKey),
-      secretKey: toBase64(kp.secretKey),
-    }),
-  );
 }
 
 export function exportFalconBackup(): string {
-  return localStorage.getItem(LS_FALCON) || localStorage.getItem(LEGACY_FALCON) || '{}';
+  return activeWallet()?.falcon ?? '{}';
 }
 
 export function loadHistory(): HistoryEntry[] {
-  try {
-    const raw = readFirst([LS_HISTORY, LEGACY_HISTORY]);
-    if (raw) return JSON.parse(raw) as HistoryEntry[];
-  } catch {
-    /* ignore */
-  }
-  return [];
+  return activeWallet()?.history ?? [];
 }
 
 export function saveHistory(list: HistoryEntry[]): void {
-  try {
-    localStorage.setItem(LS_HISTORY, JSON.stringify(list.slice(0, 50)));
-  } catch {
-    /* ignore */
-  }
-}
-
-export function clearHistory(): void {
-  localStorage.removeItem(LS_HISTORY);
-  localStorage.removeItem(LEGACY_HISTORY);
+  updateActive({ history: list.slice(0, 50) });
 }
 
 export interface StoredPrice {
