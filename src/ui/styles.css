@@ -525,7 +525,10 @@ body:has(.onb){padding-block:0}
 .onb .intro>p{font-size:clamp(15px,1.35vw,18px);line-height:1.6;margin:23px 0 32px;max-width:425px}
 .intro>button,.onb #btn-create,#import-box{max-width:375px}
 .onb .alt,#btn-create{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;height:54px;font-size:16px;font-weight:600;border-radius:14px;position:relative}
-#btn-create span{position:absolute;right:20px;font-size:22px}
+.inline-icon{vertical-align:-.2em;flex:none}
+.step-link{gap:5px}
+.tx-sub .inline-icon{margin-left:3px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .onb .alt{border:1px solid var(--line2);color:var(--tx);background:#ffffff08;margin-top:12px}
 .onb .alt:hover,.onb .alt[aria-expanded=true]{background:var(--s2);border-color:var(--mint-line)}
 .alt svg{width:18px}

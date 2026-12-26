@@ -78,15 +78,13 @@ function txRow(h: HistoryEntry): string {
   const amt = isReg
     ? '<span class="tag mint">Shield on</span>'
     : `<span class="tx-amt">−${esc(h.amountSol || '')} SOL</span>${lam !== null ? `<span class="tx-usd" data-usd-lamports="${lam.toString()}"${usdT ? '' : ' style="display:none"'}>${usdT}</span>` : ''}`;
-  const cu = h.cu
-    ? `<span class="tag">${h.cu.toLocaleString()} CU</span>`
-    : `<span class="tag">${esc(shortAddr(h.signature, 4, 4))} ${I.ext}</span>`;
-  const href = isValidTxSignature(h.signature) ? explorerTx(h.signature) : '#';
-  const linkAttrs = isValidTxSignature(h.signature) ? `href="${href}" target="_blank" rel="noopener"` : '';
+  const linkAttrs = isValidTxSignature(h.signature)
+    ? `href="${explorerTx(h.signature)}" target="_blank" rel="noopener"` : '';
+  const detail = h.cu ? `${h.cu.toLocaleString()} CU` : isReg ? esc(shortAddr(h.signature, 4, 4)) : linkAttrs ? 'Explorer' : '';
   return `<a class="tx" ${linkAttrs}>
     <span class="tx-ico ${isReg ? 'shield' : 'out'}">${isReg ? I.shield : I.send}</span>
     <span class="tx-main"><span class="tx-title" style="display:block">${title}</span><span class="tx-sub" style="display:block">${esc(sub)}</span></span>
-    <span class="tx-right">${amt}${isReg ? cu : `<span class="tx-sub">${h.cu ? `${h.cu.toLocaleString()} CU ↗` : 'Explorer ↗'}</span>`}</span>
+    <span class="tx-right">${amt}<span class="${isReg ? 'tag' : 'tx-sub'}">${detail}${linkAttrs ? I.ext : ''}</span></span>
   </a>`;
 }
 
@@ -101,7 +99,7 @@ function renderSetup(state: AppState, msg: string): string {
   const gasBody = `<div class="addr-box"><span class="a" title="${esc(payer)}">${esc(payer)}</span></div>
     <div class="btn-row">
       <button class="btn-primary" data-copy="${esc(payer)}" data-copy-label="Fee payer copied">Copy address</button>
-      <a class="btn-soft step-link" href="${FAUCET_URL}" target="_blank" rel="noopener">Open faucet</a>
+      <a class="btn-soft step-link" href="${FAUCET_URL}" target="_blank" rel="noopener">Open faucet${I.ext}</a>
     </div>`;
   const regBody = `<button class="hero-cta" id="btn-activate" ${state.busy || !canRegister ? 'disabled' : ''}>${state.busy && state.busy !== 'send' ? esc(state.busy) : 'Register Vault on Devnet'}</button>
     <div class="hero-cta-note" id="rent-note">Writes your 897-byte Falcon-512 public key on-chain · ~${fmtSol(g.rentExemptMin, 4, 4)} SOL rent paid by the fee payer</div>`;
@@ -149,7 +147,7 @@ export function renderHome(state: AppState): string {
   <section class="card">
     <div class="card-head">
       <span class="card-title">Recent Activity</span>
-      <button class="link-btn" data-tab="activity">See all ›</button>
+      <button class="link-btn" data-tab="activity">See all${I.next}</button>
     </div>
     <div class="tx-list">${recent.length ? recent.map(txRow).join('') : '<div class="empty">No transactions yet. Receive Devnet SOL at the vault address to get started.</div>'}</div>
   </section>`;
@@ -185,14 +183,14 @@ export function renderSecurity(state: AppState): string {
     <div class="kv"><span class="k">Signature size</span><span class="v">666 bytes (padded)</span></div>
     <div class="kv"><span class="k">Anti-replay nonce</span><span class="v" id="sec-nonce">#${g.nonce}${g.registered ? '' : ' · unregistered'}</span></div>
     <div class="kv"><span class="k">Public key fingerprint</span><span class="v fp">${esc(state.fingerprint)}</span></div>
-    <div class="kv"><span class="k">Falcon Gate program</span><span class="v"><a href="${explorerAddr(FALCON_GATE_PROGRAM)}" target="_blank" rel="noopener">${shortAddr(FALCON_GATE_PROGRAM, 6, 6)} ↗</a></span></div>
+    <div class="kv"><span class="k">Falcon Gate program</span><span class="v"><a href="${explorerAddr(FALCON_GATE_PROGRAM)}" target="_blank" rel="noopener">${shortAddr(FALCON_GATE_PROGRAM, 6, 6)}&nbsp;${I.ext}</a></span></div>
     <div class="kv"><span class="k">Signed intent</span><span class="v" style="font-size:10.5px">sha256("quantum-ready:gate:" ‖ vault ‖ to ‖ amount ‖ nonce)</span></div>
   </section>
   <section class="card">
     <div class="card-head"><span class="card-title">Vault Address · PDA</span><span class="tag mint">Store SOL here</span></div>
     <p class="hint" style="margin-top:0">Receive and store Devnet SOL at this program-derived address. Funds here are protected by your Falcon-512 key.</p>
     <div class="addr-box"><span class="a" title="${esc(vault)}">${esc(vault)}</span><button class="copy-mini" data-copy="${esc(vault)}" data-copy-label="Vault address copied">Copy</button></div>
-    <p class="hint"><a href="${explorerAddr(vault)}" target="_blank" rel="noopener">View vault on Explorer ↗</a></p>
+    <p class="hint"><a href="${explorerAddr(vault)}" target="_blank" rel="noopener">View vault on Explorer&nbsp;${I.ext}</a></p>
   </section>
   <section class="card">
     <div class="card-head"><span class="card-title">Devnet Fee Payer</span><span class="tag" id="sec-gas-bal">${fmtSol(state.gasBalance, 2, 4)} SOL</span></div>
@@ -202,7 +200,7 @@ export function renderSecurity(state: AppState): string {
       <button id="seg-ext" class="${state.feePayerMode === 'extension' ? 'on' : ''}">${esc(extLabel)}</button>
     </div>
     <div class="addr-box"><span class="a" title="${esc(payer)}">${esc(payer)}</span><button class="copy-mini" data-copy="${esc(payer)}" data-copy-label="Fee payer copied">Copy</button></div>
-    <p class="hint"><a href="${FAUCET_URL}" target="_blank" rel="noopener">Devnet faucet ↗</a> · <a href="${explorerAddr(payer)}" target="_blank" rel="noopener">Fee payer on Explorer ↗</a></p>
+    <p class="hint"><a href="${FAUCET_URL}" target="_blank" rel="noopener">Devnet faucet&nbsp;${I.ext}</a> · <a href="${explorerAddr(payer)}" target="_blank" rel="noopener">Fee payer on Explorer&nbsp;${I.ext}</a></p>
   </section>
   <section class="card">
     <div class="card-head"><span class="card-title">Storage &amp; Network</span><span class="tag ${encrypted ? 'mint' : ''}">${encrypted ? 'Encrypted' : 'Unencrypted'}</span></div>
@@ -250,7 +248,7 @@ export function renderOnboarding(state: AppState): string {
     <div class="eyebrow">${I.shieldSm} FALCON-512 SECURITY</div>
     <h1>Post-quantum<br><em>Solana wallet</em></h1>
     <p>Keep your keys on this device. Sign transactions with Falcon-512 and verify them on Solana Devnet.</p>
-    <button class="btn-primary" id="btn-create">${I.wallet} Create wallet <span aria-hidden="true">→</span></button>
+    <button class="btn-primary" id="btn-create">${I.wallet} Create wallet</button>
     <button class="alt" id="btn-toggle-import" aria-expanded="${state.importOpen}" aria-controls="import-box">${I.receive} Import backup</button>
     <div id="import-box" style="width:100%;display:${state.importOpen ? 'block' : 'none'};text-align:left">
       <div class="field"><label for="import-json">Falcon-512 backup JSON (plain or encrypted)</label><textarea id="import-json" class="textarea" placeholder='{"scheme":"falcon-512-padded","publicKey":"…","secretKey":"…"}'></textarea></div>
@@ -294,7 +292,7 @@ export function sendPreview(state: AppState, validateSend: () => { recipient: st
     <div class="kv"><span class="k">Recipient</span><span class="v">${isValidSolanaAddress(state.recipient.trim()) ? shortAddr(state.recipient.trim(), 6, 6) : '—'}</span></div>
     <div class="kv"><span class="k">Fee payer</span><span class="v">${esc(payerName)} · ${shortAddr(payer, 4, 4)}</span></div>
     <div class="kv"><span class="k">Signature</span><span class="v"><span class="tag mint">Falcon-512 (666 B)</span></span></div>
-    <div class="kv"><span class="k">Anti-replay nonce</span><span class="v">#${nonce} → #${nonce + 1n}</span></div>`;
+    <div class="kv"><span class="k">Anti-replay nonce</span><span class="v">#${nonce} ${I.arrow}<span class="sr-only"> to </span> #${nonce + 1n}</span></div>`;
 }
 
 export function renderSendSheet(
@@ -309,9 +307,9 @@ export function renderSendSheet(
       <div class="amt">${esc(r.amount)} SOL</div>
       <div class="sub">to <span class="mono">${shortAddr(r.recipient, 6, 6)}</span> · Falcon-512 verified</div>
       <div class="preview">
-        <div class="kv"><span class="k">Nonce</span><span class="v">#${esc(r.nonceFrom)} → #${esc(r.nonceTo)}</span></div>
+        <div class="kv"><span class="k">Nonce</span><span class="v">#${esc(r.nonceFrom)} ${I.arrow}<span class="sr-only"> to </span> #${esc(r.nonceTo)}</span></div>
         <div class="kv"><span class="k">Compute units</span><span class="v">${r.cu ? r.cu.toLocaleString() + ' CU' : '—'}</span></div>
-        <div class="kv"><span class="k">Transaction</span><span class="v"><a href="${explorerTx(r.signature)}" target="_blank" rel="noopener">${esc(shortAddr(r.signature, 8, 6))} ↗</a></span></div>
+        <div class="kv"><span class="k">Transaction</span><span class="v"><a href="${explorerTx(r.signature)}" target="_blank" rel="noopener">${esc(shortAddr(r.signature, 8, 6))}&nbsp;${I.ext}</a></span></div>
       </div>
       <button class="btn-light" data-close style="margin-top:16px">Done</button>
     </div>`);
@@ -378,7 +376,7 @@ export function renderFundSheet(state: AppState): string {
       <h4>Top up the fee payer</h4>
       <p>The fee payer only pays network gas and rent. It currently holds ${fmtSol(state.gasBalance, 2, 4)} SOL. Keep about 0.01 SOL here. Do not store vault funds on this address.</p>
       <div class="addr-box"><span class="a" title="${esc(gas)}">${esc(gas)}</span><button class="copy-mini" data-copy="${esc(gas)}" data-copy-label="Fee payer copied">Copy</button></div>
-      <div style="margin-top:8px"><a class="explorer-link" href="${FAUCET_URL}" target="_blank" rel="noopener">Open Solana Devnet faucet ↗</a></div>
+      <div style="margin-top:8px"><a class="explorer-link" href="${FAUCET_URL}" target="_blank" rel="noopener">Open Solana Devnet faucet${I.ext}</a></div>
     </div></div>
     <div class="fund-step"><span class="fund-n">2</span><div style="flex:1;min-width:0">
       <h4>Register the vault</h4>

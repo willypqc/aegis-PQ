@@ -1,3 +1,7 @@
+function lineIcon(path: string, size = 14): string {
+  return `<svg class="inline-icon" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+}
+
 export const I = {
   logo: '<svg width="26" height="24" viewBox="4 4 56 52" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="ag-hdr-silver" x1="8" y1="8" x2="30" y2="54" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F4F5F7"/><stop offset="0.55" stop-color="#D3D9E3"/><stop offset="1" stop-color="#8C95A6"/></linearGradient><linearGradient id="ag-hdr-steel" x1="34" y1="7" x2="58" y2="54" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#9BA4B4"/><stop offset="0.55" stop-color="#535D6E"/><stop offset="1" stop-color="#2E3542"/></linearGradient><linearGradient id="ag-hdr-prism" x1="19" y1="24" x2="45" y2="43" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#A78BFA"/><stop offset="0.5" stop-color="#7DD3FC"/><stop offset="1" stop-color="#34D399"/></linearGradient><linearGradient id="ag-hdr-bar" x1="20" y1="42.4" x2="44" y2="42.4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#C4B5FD"/><stop offset="0.5" stop-color="#F4F5F7"/><stop offset="1" stop-color="#6EE7B7"/></linearGradient><linearGradient id="ag-hdr-chev" x1="32" y1="45" x2="32" y2="51.5" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F4F5F7"/><stop offset="1" stop-color="#8C95A6"/></linearGradient></defs><polygon points="32,5.4 5.2,54.4 12.6,54.4 32,16.8" fill="url(#ag-hdr-silver)"/><polygon points="32,5.4 58.8,54.4 51.4,54.4 32,16.8" fill="url(#ag-hdr-steel)"/><polygon points="32,23.2 20,42.8 44,42.8" fill="none" stroke="url(#ag-hdr-prism)" stroke-width="2.4" stroke-linejoin="round"/><path d="M20.8 42.7 H43.2" stroke="url(#ag-hdr-bar)" stroke-width="1.5" stroke-linecap="round"/><polygon points="22.8,49.4 32,45.1 41.2,49.4 39.1,50.5 32,47.2 24.9,50.5" fill="url(#ag-hdr-chev)"/></svg>',
   send: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>',
@@ -11,5 +15,7 @@ export const I = {
   copy: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
   close: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
   check: '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
-  ext: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>',
+  ext: lineIcon('M7 17 17 7 M8 7h9v9'),
+  next: lineIcon('M9 6l6 6-6 6'),
+  arrow: lineIcon('M4 12h16 M13 5l7 7-7 7'),
 };
