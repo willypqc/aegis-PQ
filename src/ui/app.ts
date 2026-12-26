@@ -673,7 +673,7 @@ function render(): void {
     root.innerHTML =
       renderTopbar(state) +
       renderUnlock(state) +
-      `<div class="footer">Powered by Falcon Gate · @willypqc1 · Solana Devnet Only</div>`;
+      `<div class="footer"><span>Powered by Falcon Gate</span><span>Devnet only · Test SOL has no real value</span></div>`;
     overlays.innerHTML = '<div class="toast" id="toast"></div>';
     wireUnlock();
     return;
@@ -684,7 +684,7 @@ function render(): void {
     root.innerHTML =
       renderTopbar(state) +
       renderOnboarding(state) +
-      `<div class="footer">Powered by Falcon Gate · @willypqc1 · Solana Devnet Only</div>`;
+      `<div class="footer"><span>Powered by Falcon Gate</span><span>Devnet only · Test SOL has no real value</span></div>`;
     overlays.innerHTML = '<div class="toast" id="toast"></div>';
     wireOnboarding();
     return;
@@ -707,7 +707,7 @@ function render(): void {
   shellGate = state.gate;
   root.innerHTML = `${renderTopbar(state)}
     <main class="screen active" id="screen">${activeTabBody()}</main>
-    <div class="footer">Powered by Falcon Gate · @willypqc1 · Solana Devnet Only</div>
+    <div class="footer"><span>Powered by Falcon Gate</span><span>Devnet only · Test SOL has no real value</span></div>
     ${renderNav(state)}`;
   wireShellEvents();
   const screen = document.getElementById('screen');
@@ -752,6 +752,8 @@ function wireOnboarding(): void {
     state.importOpen = !state.importOpen;
     const box = document.getElementById('import-box');
     if (box) box.style.display = state.importOpen ? 'block' : 'none';
+    document.getElementById('btn-toggle-import')?.setAttribute('aria-expanded', String(state.importOpen));
+    if (state.importOpen) ta?.focus();
   });
   const ta = document.getElementById('import-json') as HTMLTextAreaElement | null;
   ta?.addEventListener('input', () => {

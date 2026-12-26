@@ -39,9 +39,9 @@ function registerBanners(state: AppState): string {
   if (isUnregisteredFundedVault(state.gateState)) {
     banners.push(`<div class="banner" id="banner-funded">
       <h3>This vault address already holds SOL</h3>
-      <p>Falcon Gate requires a 0 SOL vault balance before initial registration. Funds sent to an unregistered PDA cannot be locked in place. Generate a fresh Falcon-512 vault keypair. Your funded Local Gas Key stays intact.</p>
+      <p>Falcon Gate requires a 0 SOL vault balance before initial registration. Funds sent to an unregistered PDA cannot be locked in place. Generate a fresh Solana vault keypair. Your funded Local Gas Key stays intact.</p>
       <div class="btn-row">
-        <button class="btn-primary" id="btn-fresh-vault">Generate fresh Falcon-512 vault</button>
+        <button class="btn-primary" id="btn-fresh-vault">Generate fresh Solana vault</button>
       </div>
     </div>`);
   }
@@ -110,7 +110,7 @@ function renderSetup(state: AppState, msg: string): string {
   <div id="register-banners">${registerBanners(state)}</div>
   ${msg}
   <ol class="stepper">
-    ${step(1, hasGas ? 'done' : 'now', 'Add gas money', `Your fee payer holds <span id="banner-gas-bal">${fmtSol(state.gasBalance, 2, 4)}</span> SOL and needs at least 0.01 SOL. It only pays network costs.`, hasGas ? '' : gasBody)}
+    ${step(1, hasGas ? 'done' : 'now', 'Fund the fee payer', `Your fee payer holds <span id="banner-gas-bal">${fmtSol(state.gasBalance, 2, 4)}</span> SOL and needs at least 0.01 SOL. It only pays network costs.`, hasGas ? '' : gasBody)}
     ${step(2, canRegister ? 'now' : 'next', 'Register vault', 'Saves your public key on-chain.', canRegister ? regBody : '')}
     ${step(3, 'next', 'Receive SOL', 'Send SOL to the vault only after it is registered.')}
   </ol>`;
@@ -126,10 +126,10 @@ export function renderHome(state: AppState): string {
   return `
   <section class="hero">
     <div class="hero-top">
-      <span class="hero-brand"><span class="hero-facet" aria-hidden="true"></span>Falcon-512 vault</span>
+      <span class="hero-brand"><span class="hero-facet" aria-hidden="true"></span>Solana vault</span>
       ${status}
     </div>
-    <div class="hero-label">Vault balance · receive SOL here</div>
+    <div class="hero-label">Vault balance</div>
     <div class="hero-balance"><span class="num" id="balance-num">${state.synced ? fmtSol(g.balanceLamports, 2, 4) : '—'}</span><span class="unit">SOL</span></div>
     <div class="hero-usd" id="hero-usd">${heroUsdText(state)}</div>
     <div class="hero-sub">Devnet · <span id="hero-spendable">${fmtSol(g.spendableLamports, 2, 4)}</span> SOL available · <span id="hero-rate" class="hero-rate">${heroRateText()}</span></div>
@@ -230,7 +230,7 @@ export function renderSecurity(state: AppState): string {
 
 export function renderUnlock(state: AppState): string {
   return `<div class="onb">
-    <div class="onb-art"><canvas class="lattice" aria-hidden="true"></canvas></div>
+    <div class="onb-art"><canvas class="lattice" aria-hidden="true"></canvas></div><div class="intro">
     <h1>Vault is <em>locked</em></h1>
     <p>Your Falcon-512 keys and Local Gas Keys are encrypted with AES-256-GCM in this browser. Enter your passphrase to unlock.</p>
     <form id="unlock-form" style="width:100%;text-align:left;max-width:360px">
@@ -240,22 +240,18 @@ export function renderUnlock(state: AppState): string {
       </div>
       ${state.lockErr ? `<div class="msg err" style="margin:0 0 12px">${esc(state.lockErr)}</div>` : ''}
       <button class="btn-primary" type="submit" id="btn-unlock">Unlock Vault</button>
-    </form>
+    </form></div>
   </div>`;
 }
 
 export function renderOnboarding(state: AppState): string {
   return `<div class="onb">
-    <div class="onb-art"><canvas class="lattice" aria-hidden="true"></canvas></div>
-    <h1>Your SOL, secured by<br/><em>post-quantum</em> signatures</h1>
-    <p>A self-custody vault on Solana Devnet. Funds can only move with a Falcon-512 (NIST FN-DSA) signature verified on-chain by Falcon Gate.</p>
-    <div class="feat">
-      <div><div class="v">Falcon-512</div><div class="k">NIST FN-DSA</div></div>
-      <div><div class="v">666 B</div><div class="k">Signature</div></div>
-      <div><div class="v">Nonce</div><div class="k">Anti-replay</div></div>
-    </div>
-    <button class="btn-primary" id="btn-create">Create Falcon-512 Wallet</button>
-    <button class="alt" id="btn-toggle-import">Import backup key</button>
+    <div class="onb-art"><canvas class="lattice" aria-hidden="true"></canvas></div><div class="intro">
+    <div class="eyebrow">${I.shieldSm} FALCON-512 SECURITY</div>
+    <h1>Post-quantum<br><em>Solana wallet</em></h1>
+    <p>Keep your keys on this device. Sign transactions with Falcon-512 and verify them on Solana Devnet.</p>
+    <button class="btn-primary" id="btn-create">${I.wallet} Create wallet <span aria-hidden="true">→</span></button>
+    <button class="alt" id="btn-toggle-import" aria-expanded="${state.importOpen}" aria-controls="import-box">${I.receive} Import backup</button>
     <div id="import-box" style="width:100%;display:${state.importOpen ? 'block' : 'none'};text-align:left">
       <div class="field"><label for="import-json">Falcon-512 backup JSON (plain or encrypted)</label><textarea id="import-json" class="textarea" placeholder='{"scheme":"falcon-512-padded","publicKey":"…","secretKey":"…"}'></textarea></div>
       <div class="field" id="import-pass-field" ${state.importNeedsPassphrase ? '' : 'hidden'}>
@@ -265,7 +261,7 @@ export function renderOnboarding(state: AppState): string {
       <p class="hint" style="margin:0 0 10px">Aegis PQ uses Falcon-512 JSON keys (verified for keypair match on import). An Ed25519 Base58 Phantom key will not work here.</p>
       ${state.importErr ? `<div class="msg err" style="margin:0 0 10px">${esc(state.importErr)}</div>` : ''}
       <button class="btn-soft" id="btn-do-import" style="width:100%">Import Falcon-512 Key</button>
-    </div>
+    </div></div>
   </div>`;
 }
 
